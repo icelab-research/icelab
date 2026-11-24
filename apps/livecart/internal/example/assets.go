@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	raidzero "github.com/icelab-research/raidzero/go"
+	raidzero "github.com/icelab-research/icelab/go"
 )
 
 // ManageAssets demonstrates the three asset management methods:

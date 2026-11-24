@@ -73,7 +73,7 @@ go run ./cmd/example \
 
 ```go
 import (
-    raidzero "github.com/icelab-research/raidzero/go"
+    raidzero "github.com/icelab-research/icelab/go"
     "errors"
 )
 

@@ -7,7 +7,7 @@ Version: `v0.2.1`
 ## Installation
 
 ```sh
-go get github.com/icelab-research/raidzero/go@v0.2.1
+go get github.com/icelab-research/icelab/go@v0.2.1
 ```
 
 For local development in this repo:
@@ -27,7 +27,7 @@ import (
  "fmt"
  "os"
 
- raidzero "github.com/icelab-research/raidzero/go"
+ raidzero "github.com/icelab-research/icelab/go"
 )
 
 func main() {

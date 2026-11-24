@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	raidzero "github.com/icelab-research/raidzero/go"
+	raidzero "github.com/icelab-research/icelab/go"
 )
 
 // Search queries the raidzero API and prints a formatted result list to stdout.

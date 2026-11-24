@@ -5,7 +5,7 @@ metrics** to SigNoz, so SigNoz can flame-graph hot paths and fire a **Slack
 alert when CPU is high**.
 
 ```go
-import signoz "github.com/icelab-research/raidzero/go-signoz"
+import signoz "github.com/icelab-research/icelab/go-signoz"
 ```
 
 ## What it does
@@ -111,7 +111,7 @@ server, or at SigNoz's profiling ingest if your deployment exposes one.
   ```
 
   > The proxy-index step is best-effort:
-  > `go get github.com/icelab-research/raidzero/go-signoz@vX.Y.Z` resolves from
+  > `go get github.com/icelab-research/icelab/go-signoz@vX.Y.Z` resolves from
   > the monorepo's `go-signoz/vX.Y.Z` tag.
 
 ## Platform support

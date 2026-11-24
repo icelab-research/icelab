@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	raidzero "github.com/icelab-research/raidzero/go"
+	raidzero "github.com/icelab-research/icelab/go"
 )
 
 // IngestResult holds the outcome of one ingested URL.

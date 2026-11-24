@@ -134,7 +134,7 @@ func (a *Agent) exportMetrics(ctx context.Context, utilization *float64) error {
 	payload := otlpRequest{ResourceMetrics: []otlpResourceMetrics{{
 		Resource: otlpResource{Attributes: a.resourceAttributes()},
 		ScopeMetrics: []otlpScopeMetrics{{
-			Scope:   otlpScope{Name: "github.com/icelab-research/raidzero/go-signoz", Version: "0.1.0"},
+			Scope:   otlpScope{Name: "github.com/icelab-research/icelab/go-signoz", Version: "0.1.0"},
 			Metrics: metrics,
 		}},
 	}}}
