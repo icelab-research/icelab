@@ -12,9 +12,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/icelab-research/raidzero/apps/livecart/config"
-	"github.com/icelab-research/raidzero/apps/livecart/internal/example"
-	raidzero "github.com/icelab-research/raidzero/go"
+	"github.com/icelab-research/icelab/apps/livecart/config"
+	"github.com/icelab-research/icelab/apps/livecart/internal/example"
+	raidzero "github.com/icelab-research/icelab/go"
 )
 
 // main parses command-line flags, loads configuration, ingests one or more media URLs

@@ -1,3 +1,3 @@
-module github.com/icelab-research/raidzero/go
+module github.com/icelab-research/icelab/go
 
 go 1.21

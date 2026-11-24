@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	signoz "github.com/icelab-research/raidzero/go-signoz"
+	signoz "github.com/icelab-research/icelab/go-signoz"
 )
 
 // main starts a demo agent and creates enough work to produce a useful profile.
