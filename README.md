@@ -19,21 +19,19 @@ the SDKs, documentation and example apps for the Ice Lab API:
 
 ## Installable SDKs
 
-Use the package for the language you are building in. Most examples only call
-external APIs after you copy the example `.env.example` to `.env` and set
-`RAIDZERO_API_KEY`. Package names follow the current manifests; if a package is
-not published yet, use the linked folder as a local path dependency or build
-artifact.
+Use the Ice Lab SDK for your language to ingest media and search it. Follow
+its installation guide for the current package name and setup. For examples,
+copy `.env.example` to `.env` and configure the API key as documented there.
 
-| language                | package                                        | how to use it                                                                                                  |
-| ----------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| TypeScript / JavaScript | [`@raidzero/media`](ts/sdk)                    | `pnpm add @raidzero/media@0.2.1` or `npm install @raidzero/media@0.2.1`                                        |
-| Python                  | [`raidzero-media`](python)                     | `pip install raidzero-media==0.2.1`                                                                             |
-| Go                      | [`github.com/icelab-research/icelab/go`](go) | `go get github.com/icelab-research/icelab/go@v0.2.1`                                                         |
-| Rust                    | [`raidzero_media`](rust)                       | `cargo add raidzero_media@0.2.1`                                                                               |
-| Java                    | [`java/`](java)                                | `icu.raidzero:raidzero-media-java:0.2.1`                                                                        |
-| Kotlin                  | [`kotlin/`](kotlin)                            | `icu.raidzero:raidzero-media-kotlin:0.2.1`                                                                      |
-| Elixir                  | [`elixir/raidzero`](elixir/raidzero)           | add `{:raidzero, "~> 0.2.1"}` to `deps`                                                                        |
+| language | SDK | installation |
+| --- | --- | --- |
+| TypeScript / JavaScript | [Ice Lab TypeScript SDK](ts/sdk) | [Installation guide](ts/sdk/README.md) |
+| Python | [Ice Lab Python SDK](python) | [Installation guide](python/README.md) |
+| Go | [Ice Lab Go SDK](go) | [Installation guide](go/README.md) |
+| Rust | [Ice Lab Rust SDK](rust) | [Installation guide](rust/README.md) |
+| Java | [Ice Lab Java SDK](java) | [Installation guide](java/README.md) |
+| Kotlin | [Ice Lab Kotlin SDK](kotlin) | [Installation guide](kotlin/README.md) |
+| Elixir | [Ice Lab Elixir SDK](elixir/raidzero) | [Installation guide](elixir/raidzero/README.md) |
 
 The [C++ helper](cpp) is source-only.
 
@@ -47,8 +45,8 @@ Start with the full examples index in [`apps/EXAMPLES.md`](apps/EXAMPLES.md).
 | Python                  | [`apps/cohere`](apps/cohere)                                   | sync and async SDK CLI usage                                 |
 | Go                      | [`apps/livecart`](apps/livecart)                               | ingest, poll, search, asset listing, and soft delete         |
 | C++                     | [`apps/chips`](apps/chips)                                     | example: calling the API from C++ with CPR and nlohmann/json |
-| Java                    | [`apps/raidzero/java-example`](apps/raidzero/java-example)     | Spring Boot REST proxy using the Java SDK                    |
-| Kotlin                  | [`apps/raidzero/kotlin-example`](apps/raidzero/kotlin-example) | Ktor REST proxy using the Kotlin SDK                         |
+| Java                    | [Ice Lab Java example](apps/raidzero/java-example)     | Spring Boot REST proxy using the Java SDK                    |
+| Kotlin                  | [Ice Lab Kotlin example](apps/raidzero/kotlin-example) | Ktor REST proxy using the Kotlin SDK                         |
 | Elixir                  | [`apps/resto_booking_app`](apps/resto_booking_app)             | Phoenix restaurant booking app for The Seasons               |
 | Elixir                  | [`apps/ellie_ai`](apps/ellie_ai)                               | voice AI that answers the booking line for that app          |
 | Rust                    | [`rust`](rust)                                                 | SDK source package; no standalone app example yet            |
