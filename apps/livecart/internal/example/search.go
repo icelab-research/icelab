@@ -6,15 +6,15 @@ import (
 	"fmt"
 	"strings"
 
-	raidzero "github.com/icelab-research/icelab/go"
+	"github.com/icelab-research/icelab/go"
 )
 
 // Search queries the raidzero API and prints a formatted result list to stdout.
 // assetIDs and types are optional filters.
 // threshold (0–1) filters by minimum score; pass 0 to use the server default.
 // page selects the result page (1-based).
-func Search(ctx context.Context, client *raidzero.Client, query string, assetIDs []string, types []string, threshold float64, page int) error {
-	req := raidzero.SearchRequest{
+func Search(ctx context.Context, client *icelab.Client, query string, assetIDs []string, types []string, threshold float64, page int) error {
+	req := icelab.SearchRequest{
 		Query:     query,
 		Threshold: threshold,
 		Page:      page,

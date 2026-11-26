@@ -1,5 +1,5 @@
 /**
- * raidzero media SDK demo — C++ CLI.
+ * Ice Lab media SDK demo — C++ CLI.
  *
  * Usage:
  *   ./chips_example <media-url> "<search-query>"
@@ -15,9 +15,9 @@
 #include <string>
 #include <thread>
 
-#include "raidzero/raidzero.hpp"
+#include "icelab/icelab.hpp"
 
-using namespace raidzero;
+using namespace icelab;
 
 /**
  * @brief Retrieve the value of a required environment variable, aborting if absent.
@@ -66,7 +66,7 @@ static std::string ms_to_time(uint64_t ms) {
  * @brief Command-line demo that ingests a media URL, waits for indexing to complete, and runs a search query against the ingested asset.
  *
  * Expects two positional arguments: a media URL and a quoted search query. Reads configuration from the
- * environment: `RAIDZERO_API_KEY` (required) and `RAIDZERO_BASE_URL` (optional, defaults to `https://api.raidzero.icu`).
+ * environment: `ICELAB_API_KEY` (required) and `ICELAB_BASE_URL` (optional, defaults to `https://api.raidzero.icu`).
  *
  * @param argc Number of command-line arguments.
  * @param argv Command-line arguments; argv[1] is the media URL and argv[2] is the search query.
@@ -81,10 +81,10 @@ int main(int argc, char* argv[]) {
     std::string media_url = argv[1];
     std::string query     = argv[2];
 
-    const std::string api_key  = env_required("RAIDZERO_API_KEY");
-    const std::string base_url = env_optional("RAIDZERO_BASE_URL", "https://api.raidzero.icu");
+    const std::string api_key  = env_required("ICELAB_API_KEY");
+    const std::string base_url = env_optional("ICELAB_BASE_URL", "https://api.raidzero.icu");
 
-    RaidzeroMedia client(api_key, base_url);
+    IceLabMedia client(api_key, base_url);
 
     // ── ingest ────────────────────────────────────────────────────────────
     std::cout << "ingesting " << media_url << " …\n";

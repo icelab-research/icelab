@@ -1,6 +1,6 @@
 {
-   "name": "@icelab/media",
-   "version": "0.3.0",
+   "name": "@ice-lab/media",
+   "version": "0.4.0",
    "description": "TypeScript SDK for the Ice Lab media API",
    "license": "MIT",
    "author": "Ice Lab",

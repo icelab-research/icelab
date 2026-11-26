@@ -2,12 +2,12 @@
 
 Python SDK for the Ice Lab media API.
 
-Version: `0.3.0`
+Version: `0.4.0`
 
 ## Installation
 
 ```sh
-pip install icelab-media==0.3.0
+pip install icelab-media==0.4.0
 ```
 
 For local development in this repo:
@@ -16,19 +16,8 @@ For local development in this repo:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
-python3 -m compileall -q icelab raidzero
+python3 -m compileall -q icelab
 ```
-
-## Compatibility
-
-The distribution is now `icelab-media`; the `icelab` and `raidzero` import
-paths share one implementation. Existing `RaidzeroMedia`, `AsyncRaidzeroMedia`
-and error symbols remain available. There is no need to change old code when
-installing the new distribution. The old `raidzero-media` distribution remains
-at its existing published version; upgrading to the new name requires
-`pip install icelab-media` once that distribution is published.
-
-The API endpoint and existing `RAIDZERO_*` environment variables are unchanged.
 
 ## Requirements
 
@@ -44,7 +33,7 @@ from icelab import IceLabMedia
 
 client = IceLabMedia(
     base_url="https://api.raidzero.icu",
-    api_key=os.environ["RAIDZERO_API_KEY"],
+    api_key=os.environ["ICELAB_API_KEY"],
     timeout_ms=30_000,
 )
 ```
@@ -68,7 +57,7 @@ from icelab import IceLabMedia, IceLabMediaError
 
 client = IceLabMedia(
     base_url="https://api.raidzero.icu",
-    api_key=os.environ["RAIDZERO_API_KEY"],
+    api_key=os.environ["ICELAB_API_KEY"],
 )
 
 try:
@@ -204,7 +193,7 @@ from icelab import AsyncIceLabMedia
 
 async with AsyncIceLabMedia(
     base_url="https://api.raidzero.icu",
-    api_key=os.environ["RAIDZERO_API_KEY"],
+    api_key=os.environ["ICELAB_API_KEY"],
 ) as client:
     ingest = await client.ingest(
         {

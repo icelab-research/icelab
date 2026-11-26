@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	raidzero "github.com/icelab-research/icelab/go"
+	"github.com/icelab-research/icelab/go"
 )
 
 // IngestResult holds the outcome of one ingested URL.
@@ -25,7 +25,7 @@ type IngestResult struct {
 // If concurrency is less than 1 it is treated as 1.
 // metadata is attached to every IngestRequest for tagging and later filtering; pass nil to omit.
 // The returned slice has the same length and order as urls.
-func IngestAll(ctx context.Context, client *raidzero.Client, urls []string, concurrency int, metadata map[string]any) []IngestResult {
+func IngestAll(ctx context.Context, client *icelab.Client, urls []string, concurrency int, metadata map[string]any) []IngestResult {
 	if concurrency < 1 {
 		concurrency = 1
 	}
@@ -51,20 +51,20 @@ func IngestAll(ctx context.Context, client *raidzero.Client, urls []string, conc
 
 // ingestOne ingests a single URL and polls until the task reaches a terminal state
 // or the 5-minute timeout elapses.
-func ingestOne(ctx context.Context, client *raidzero.Client, url string, metadata map[string]any) IngestResult {
+func ingestOne(ctx context.Context, client *icelab.Client, url string, metadata map[string]any) IngestResult {
 	t0 := time.Now()
 
-	// URL ingestion — for S3 use: raidzero.IngestRequest{Source: "s3", S3Key: "bucket/key.mp4"}
-	resp, err := client.Ingest(ctx, raidzero.IngestRequest{
+	// URL ingestion — for S3 use: icelab.IngestRequest{Source: "s3", S3Key: "bucket/key.mp4"}
+	resp, err := client.Ingest(ctx, icelab.IngestRequest{
 		Source:         "url",
 		AssetID:        assetIDFromURL(url),
 		URL:            url,
 		MetadataValues: metadata,
 	})
 	if err != nil {
-		// typed check: *raidzero.Error carries a machine-readable Code and HTTP Status,
+		// typed check: *icelab.Error carries a machine-readable Code and HTTP Status,
 		// which is distinct from a transport-level failure (DNS, timeout, etc.)
-		var apiErr *raidzero.Error
+		var apiErr *icelab.Error
 		if errors.As(err, &apiErr) {
 			return IngestResult{URL: url, Err: fmt.Errorf("ingest [%s]: %s", apiErr.Code, apiErr.Message)}
 		}
@@ -76,9 +76,9 @@ func ingestOne(ctx context.Context, client *raidzero.Client, url string, metadat
 
 	task, err := client.PollTask(pollCtx, resp.TaskID, 1500, 300_000)
 	if err != nil {
-		// *raidzero.PollTimeoutError means the asset is still indexing — not a hard failure.
+		// *icelab.PollTimeoutError means the asset is still indexing — not a hard failure.
 		// the asset_id is valid and the task will eventually complete.
-		var timeoutErr *raidzero.PollTimeoutError
+		var timeoutErr *icelab.PollTimeoutError
 		if errors.As(err, &timeoutErr) {
 			return IngestResult{
 				URL: url, AssetID: resp.AssetID, TaskID: resp.TaskID,
@@ -87,7 +87,7 @@ func ingestOne(ctx context.Context, client *raidzero.Client, url string, metadat
 		}
 		return IngestResult{URL: url, AssetID: resp.AssetID, TaskID: resp.TaskID, Err: fmt.Errorf("poll: %w", err)}
 	}
-	if task.Status == raidzero.TaskStatusFailed {
+	if task.Status == icelab.TaskStatusFailed {
 		return IngestResult{URL: url, AssetID: resp.AssetID, TaskID: resp.TaskID, Err: fmt.Errorf("indexing failed: %s", task.Error)}
 	}
 

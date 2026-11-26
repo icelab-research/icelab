@@ -1,10 +1,10 @@
 ---
 title: "TypeScript SDK"
-description: "@icelab/media TypeScript SDK 参考:创建客户端、摄取资产、轮询索引任务,并在视频、音频和转录文本中搜索。"
+description: "@ice-lab/media TypeScript SDK 参考:创建客户端、摄取资产、轮询索引任务,并在视频、音频和转录文本中搜索。"
 icon: "code"
 ---
 
-`@icelab/media` SDK 为 TypeScript 应用封装了 raidzero media API。
+`@ice-lab/media` SDK 为 TypeScript 应用封装了 Ice Lab media API。
 使用它可以提交媒体资产、等待索引,并使用你自己的面向客户的资产 ID 在视频、
 音频和转录文本维度中进行搜索。
 
@@ -24,7 +24,7 @@ icon: "code"
   SDK 仅暴露 raidzero 的术语。与具体提供方相关的映射在后端进行。
 </Note>
 
-<Card title="第一次使用 raidzero media?" icon="sparkles" href="/cn/introduction">
+<Card title="第一次使用 Ice Lab media?" icon="sparkles" href="/cn/introduction">
   在使用 SDK 参考之前,先从产品概览开始。
 </Card>
 
@@ -32,33 +32,33 @@ icon: "code"
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @icelab/media@latest
+pnpm add @ice-lab/media@latest
 ```
 
 ```sh npm
-npm install @icelab/media@latest
+npm install @ice-lab/media@latest
 ```
 
 ```sh bun
-bun install @icelab/media@latest
+bun install @ice-lab/media@latest
 ```
 </CodeGroup>
 
 ## 创建客户端
 
 ```ts
-import { IceLabMedia } from "@icelab/media";
+import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
   timeoutMs: 30_000,
 });
 ```
 
 | 选项 | 必填 | 说明 |
 | --- | ---: | --- |
-| `baseUrl` | 是 | raidzero media API 的基础 URL。 |
+| `baseUrl` | 是 | Ice Lab media API 的基础 URL。 |
 | `apiKey` | 是 | 你的 `sk_live_...` 密钥，以 `Authorization: Bearer` 请求头发送。 |
 | `timeoutMs` | 否 | 每次请求的超时时间(毫秒)。默认为 `30_000`。 |
 
@@ -389,7 +389,7 @@ type Asset = {
 每个非 2xx 的 API 响应都会抛出 `IceLabMediaError`。
 
 ```ts
-import { IceLabMediaError } from "@icelab/media";
+import { IceLabMediaError } from "@ice-lab/media";
 
 try {
   await client.search({

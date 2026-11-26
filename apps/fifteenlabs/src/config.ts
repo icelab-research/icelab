@@ -44,9 +44,9 @@ function optionalNumber(name: string, fallback: number): number {
 export const config = {
   sfVoice: {
     get apiKey() {
-      return required("RAIDZERO_API_KEY");
+      return required("ICELAB_API_KEY");
     },
-    baseUrl: optional("RAIDZERO_BASE_URL", "https://api.raidzero.icu"),
+    baseUrl: optional("ICELAB_BASE_URL", "https://api.raidzero.icu"),
     sampleMediaUrl: optional("SAMPLE_MEDIA_URL", ""),
   },
   server: {

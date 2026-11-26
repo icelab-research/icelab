@@ -1,36 +1,22 @@
-# @icelab/media
+# @ice-lab/media
 
 TypeScript SDK for the Ice Lab media API.
 
-Version: `0.3.0`
+Version: `0.4.0`
 
 ## Installation
 
 ```sh
-pnpm add @icelab/media@latest
+pnpm add @ice-lab/media@latest
 ```
 
 ```sh
-npm install @icelab/media@latest
+npm install @ice-lab/media@latest
 ```
 
 ```sh
-bun install @icelab/media@latest
+bun install @ice-lab/media@latest
 ```
-
-## Compatibility
-
-`RaidzeroMedia` and its options and error names remain available as aliases of
-the same client and error constructors. Existing installations of
-`@raidzero/media` keep working. To keep the old import path when installing the
-new package, use an npm alias:
-
-```sh
-npm install @raidzero/media@npm:@icelab/media@0.3.0
-```
-
-The `@icelab/media` package must be published before these commands can be used.
-The API endpoint and existing `RAIDZERO_*` environment variables are unchanged.
 
 ## Requirements
 
@@ -41,21 +27,21 @@ The API endpoint and existing `RAIDZERO_*` environment variables are unchanged.
 ## Client Setup
 
 ```ts
-import { IceLabMedia } from "@icelab/media";
+import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 ```
 
 | Option      | Required | Description                                                                                                    |
 | ----------- | -------: | -------------------------------------------------------------------------------------------------------------- |
 | `apiKey`    |      yes | API key sent as an `Authorization: Bearer` token.                                                              |
-| `baseUrl`   |       no | Base URL for the Ice Lab media API. Defaults to `RAIDZERO_BASE_URL` env var, then `https://api.raidzero.icu`. |
+| `baseUrl`   |       no | Base URL for the Ice Lab media API. Defaults to `ICELAB_BASE_URL` env var, then `https://api.raidzero.icu`. |
 | `timeoutMs` |       no | Per-request timeout in milliseconds. Defaults to `30_000`.                                                     |
 
 To point the client at a local server, set
-`RAIDZERO_BASE_URL=http://localhost:8080` in your environment — no code change
+`ICELAB_BASE_URL=http://localhost:8080` in your environment — no code change
 needed. Or pass it explicitly:
 
 ```ts
@@ -78,10 +64,10 @@ const client = new IceLabMedia({
 ## Quickstart
 
 ```ts
-import { IceLabMedia, IceLabMediaError } from "@icelab/media";
+import { IceLabMedia, IceLabMediaError } from "@ice-lab/media";
 
 const client = new IceLabMedia({
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 
 try {
@@ -160,7 +146,7 @@ Source-specific fields:
 | Source | Required Fields    | Description                                               |
 | ------ | ------------------ | --------------------------------------------------------- |
 | `url`  | `url`              | Ingest from a public or backend-accessible URL.           |
-| `s3`   | `s3_key`           | Ingest from an S3 key already connected to raidzero.      |
+| `s3`   | `s3_key`           | Ingest from an S3 key already connected to Ice Lab.      |
 | `file` | `file`, `filename` | Upload a `Blob`, `ArrayBuffer`, or `Uint8Array` directly. |
 
 ### URL Ingest
@@ -466,7 +452,7 @@ type Asset = {
 Every non-2xx API response throws `IceLabMediaError`.
 
 ```ts
-import { IceLabMediaError } from "@icelab/media";
+import { IceLabMediaError } from "@ice-lab/media";
 
 try {
   await client.search({

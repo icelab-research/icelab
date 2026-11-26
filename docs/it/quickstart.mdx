@@ -1,6 +1,6 @@
 ---
 title: "Avvio rapido"
-description: "Installa l'SDK TypeScript, ingerisci un asset video o audio, attendi l'indicizzazione ed esegui la tua prima ricerca con ambito su raidzero media."
+description: "Installa l'SDK TypeScript, ingerisci un asset video o audio, attendi l'indicizzazione ed esegui la tua prima ricerca con ambito su Ice Lab media."
 icon: "rocket"
 ---
 
@@ -10,26 +10,26 @@ Questa guida ti porta dalla chiave API al primo risultato di ricerca con l'SDK T
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @icelab/media@latest
+pnpm add @ice-lab/media@latest
 ```
 
 ```sh npm
-npm install @icelab/media@latest
+npm install @ice-lab/media@latest
 ```
 
 ```sh bun
-bun install @icelab/media@latest
+bun install @ice-lab/media@latest
 ```
 </CodeGroup>
 
 ## 1. Crea un client
 
 ```ts
-import { IceLabMedia } from "@icelab/media";
+import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 ```
 
@@ -96,11 +96,11 @@ console.log(search.results);
 ## Esempio completo
 
 ```ts
-import { IceLabMedia, IceLabMediaError } from "@icelab/media";
+import { IceLabMedia, IceLabMediaError } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 
 try {

@@ -1,12 +1,12 @@
-# raidzero Go SDK — example
+# Ice Lab Go SDK — example
 
-A runnable demo covering the full raidzero media SDK surface.
+A runnable demo covering the full Ice Lab media SDK surface.
 
 | Capability                                                           | File                                                       |
 | -------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Concurrent URL ingest (semaphore + WaitGroup)                        | `internal/example/ingest.go`                               |
 | Task polling until ready                                             | `internal/example/ingest.go`                               |
-| Typed error handling (`*raidzero.Error`, `*raidzero.PollTimeoutError`) | `internal/example/ingest.go`, `internal/example/assets.go` |
+| Typed error handling (`*icelab.Error`, `*icelab.PollTimeoutError`) | `internal/example/ingest.go`, `internal/example/assets.go` |
 | Metadata tagging on ingest                                           | `cmd/example/main.go`                                      |
 | S3 ingest path (commented)                                           | `internal/example/ingest.go`                               |
 | Semantic search with score threshold + pagination                    | `internal/example/search.go`                               |
@@ -19,13 +19,13 @@ A runnable demo covering the full raidzero media SDK surface.
 
 ```bash
 cp .env.example .env
-# fill in RAIDZERO_API_KEY
+# fill in ICELAB_API_KEY
 ```
 
 | Variable            | Required | Description                             |
 | ------------------- | -------- | --------------------------------------- |
-| `RAIDZERO_API_KEY`  | yes      | Your API key                            |
-| `RAIDZERO_BASE_URL` | no       | Defaults to `https://api.raidzero.icu`  |
+| `ICELAB_API_KEY`  | yes      | Your API key                            |
+| `ICELAB_BASE_URL` | no       | Defaults to `https://api.raidzero.icu`  |
 | `SAMPLE_MEDIA_URL`  | no       | Fallback URL when `-urls` is not passed |
 
 ## Run
@@ -73,25 +73,25 @@ go run ./cmd/example \
 
 ```go
 import (
-    raidzero "github.com/icelab-research/icelab/go"
+    "github.com/icelab-research/icelab/go"
     "errors"
 )
 
 // create a client — safe for concurrent use, create once and reuse
-client := raidzero.New("https://api.raidzero.icu", os.Getenv("RAIDZERO_API_KEY"))
+client := icelab.New("https://api.raidzero.icu", os.Getenv("ICELAB_API_KEY"))
 
 // custom http.Client for retries or proxies
-client = raidzero.NewWithHTTPClient(baseURL, apiKey, &http.Client{Timeout: 60 * time.Second})
+client = icelab.NewWithHTTPClient(baseURL, apiKey, &http.Client{Timeout: 60 * time.Second})
 
 // ingest from URL with metadata
-resp, err := client.Ingest(ctx, raidzero.IngestRequest{
+resp, err := client.Ingest(ctx, icelab.IngestRequest{
     Source:   "url",
     URL:      "https://example.com/call.mp4",
     Metadata: map[string]string{"team": "sales"},
 })
 
 // ingest from S3
-resp, err = client.Ingest(ctx, raidzero.IngestRequest{
+resp, err = client.Ingest(ctx, icelab.IngestRequest{
     Source: "s3",
     S3Key:  "recordings/2024/call.mp4",
 })
@@ -100,17 +100,17 @@ resp, err = client.Ingest(ctx, raidzero.IngestRequest{
 task, err := client.PollTask(ctx, resp.TaskID, 1500 /*intervalMs*/, 300_000 /*timeoutMs*/)
 
 // typed error handling
-var apiErr *raidzero.Error
+var apiErr *icelab.Error
 if errors.As(err, &apiErr) {
     // apiErr.Code, apiErr.Status, apiErr.Message
 }
-var timeoutErr *raidzero.PollTimeoutError
+var timeoutErr *icelab.PollTimeoutError
 if errors.As(err, &timeoutErr) {
     // asset is still indexing — not a hard failure
 }
 
 // search with score threshold and pagination
-results, err := client.Search(ctx, raidzero.SearchRequest{
+results, err := client.Search(ctx, icelab.SearchRequest{
     Query:     "product launch",
     Types:     []string{"conversation"},
     AssetIDs:  []string{assetID},

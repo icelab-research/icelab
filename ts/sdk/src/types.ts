@@ -1,6 +1,6 @@
 /**
- * all public types for the @raidzero/media SDK.
- * mirrors the shapes returned by the raidzero media API.
+ * all public types for the @ice-lab/media SDK.
+ * mirrors the shapes returned by the ice lab media API.
  */
 
 // ─── shared ──────────────────────────────────────────────────────────────────

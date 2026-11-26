@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import type { SearchMatchType } from "@icelab/media";
-import { IceLabMedia } from "@icelab/media";
+import type { SearchMatchType } from "@ice-lab/media";
+import { IceLabMedia } from "@ice-lab/media";
 import { config } from "../config.js";
 
 /**

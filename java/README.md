@@ -2,7 +2,7 @@
 
 Java 17 SDK for the Ice Lab media API.
 
-Version: `0.3.0`
+Version: `0.4.0`
 
 ## Installation
 
@@ -10,7 +10,7 @@ Gradle:
 
 ```kotlin
 dependencies {
-    implementation("sh.icelab:icelab-media-java:0.3.0")
+    implementation("sh.icelab:icelab-media-java:0.4.0")
 }
 ```
 
@@ -23,7 +23,7 @@ gradle jar
 The local jar is written to:
 
 ```txt
-build/libs/icelab-media-0.3.0.jar
+build/libs/icelab-media-0.4.0.jar
 ```
 
 ## Usage
@@ -31,10 +31,10 @@ build/libs/icelab-media-0.3.0.jar
 ```java
 import sh.icelab.media.IceLabMediaClient;
 import sh.icelab.media.IceLabMediaException;
-import icu.raidzero.media.models.IngestRequest;
-import icu.raidzero.media.models.SearchRequest;
-import icu.raidzero.media.models.SearchResponse;
-import icu.raidzero.media.models.Task;
+import sh.icelab.media.models.IngestRequest;
+import sh.icelab.media.models.SearchRequest;
+import sh.icelab.media.models.SearchResponse;
+import sh.icelab.media.models.Task;
 
 import java.util.List;
 import java.util.Map;
@@ -42,7 +42,7 @@ import java.util.Map;
 public class Example {
     public static void main(String[] args) throws Exception {
         IceLabMediaClient client = new IceLabMediaClient.Builder()
-            .apiKey(System.getenv("RAIDZERO_API_KEY"))
+            .apiKey(System.getenv("ICELAB_API_KEY"))
             .baseUrl("https://api.raidzero.icu")
             .build();
 
@@ -95,9 +95,3 @@ temporary monitor, and throws any terminal polling or cleanup failure.
 
 - [`../apps/raidzero/java-example`](../apps/raidzero/java-example) - Spring Boot
   REST proxy example.
-
-## Compatibility
-
-The new artifact includes the existing `icu.raidzero.media` API. `IceLabMediaClient` shares its model classes, so existing model imports and exception handlers keep working. New callers can catch `sh.icelab.media.IceLabMediaException`.
-
-Previously published package coordinates remain separate releases; installing the new package does not automatically upgrade the old one.

@@ -1,4 +1,4 @@
-//! all public types that mirror the raidzero media API's wire shapes.
+//! all public types that mirror the ice lab media api's wire shapes.
 //! serde rename_all = "snake_case" is used throughout since the API
 //! returns snake_case JSON and Rust convention is snake_case anyway,
 //! so no per-field renames are needed.

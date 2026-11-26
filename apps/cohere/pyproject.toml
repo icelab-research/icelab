@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "raidzero-mixtape"
+name = "icelab-mixtape"
 version = "0.0.1"
-description = "raidzero media SDK demo — CLI (sync + async)"
+description = "Ice Lab media SDK demo — CLI (sync + async)"
 requires-python = ">=3.9"
 dependencies = [
     "icelab-media",
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-raidzero_py = "raidzero_py.cli:main"
+icelab_py = "icelab_py.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["raidzero_py"]
+packages = ["icelab_py"]

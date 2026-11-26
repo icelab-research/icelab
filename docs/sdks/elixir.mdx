@@ -3,7 +3,7 @@ title: "Elixir"
 description: "Ice Lab Elixir SDK reference"
 ---
 
-`:icelab` — built on `Req`. All functions return `{:ok, result}` or `{:error, %RaidzeroMedia.Error{}}`.
+`:icelab` — built on `Req`. All functions return `{:ok, result}` or `{:error, %IceLabMedia.Error{}}`.
 
 Use this SDK in Phoenix or Oban code where pattern matching on `{:ok, _}` / `{:error, _}` fits the rest of the app.
 
@@ -14,7 +14,7 @@ Add to your `mix.exs`:
 ```elixir
 def deps do
   [
-    {:icelab, "~> 0.3.0"}
+    {:icelab, "~> 0.4.0"}
   ]
 end
 ```
@@ -28,7 +28,7 @@ mix deps.get
 ## Create a client
 
 ```elixir
-client = IceLabMedia.new(System.get_env("RAIDZERO_API_KEY"),
+client = IceLabMedia.new(System.get_env("ICELAB_API_KEY"),
   base_url: "https://api.raidzero.icu"
 )
 ```
@@ -60,7 +60,7 @@ Request keys are atoms. Response keys come back as strings (JSON convention).
 task = IceLabMedia.poll_task!(client, task_id, interval_ms: 2_000, timeout_ms: 120_000)
 ```
 
-`poll_task!` raises `%RaidzeroMedia.Error{}` if the task fails, or a timeout error if it doesn't complete within `timeout_ms`.
+`poll_task!` raises `%IceLabMedia.Error{}` if the task fails, or a timeout error if it doesn't complete within `timeout_ms`.
 
 If you prefer pattern matching over exceptions:
 
@@ -104,12 +104,12 @@ end)
 
 ## Errors
 
-`%RaidzeroMedia.Error{}` has three fields: `code`, `message`, `status`.
+`%IceLabMedia.Error{}` has three fields: `code`, `message`, `status`.
 
 ```elixir
 case IceLabMedia.search(client, %{query: "...", asset_class: "customer_acme"}) do
   {:ok, result} -> result
-  {:error, %RaidzeroMedia.Error{code: code, message: msg}} ->
+  {:error, %IceLabMedia.Error{code: code, message: msg}} ->
     Logger.error("search failed: #{code} — #{msg}")
     {:error, code}
 end

@@ -31,7 +31,7 @@ copy `.env.example` to `.env` and configure the API key as documented there.
 | Rust | [Ice Lab Rust SDK](rust) | [Installation guide](rust/README.md) |
 | Java | [Ice Lab Java SDK](java) | [Installation guide](java/README.md) |
 | Kotlin | [Ice Lab Kotlin SDK](kotlin) | [Installation guide](kotlin/README.md) |
-| Elixir | [Ice Lab Elixir SDK](elixir/raidzero) | [Installation guide](elixir/raidzero/README.md) |
+| Elixir | [Ice Lab Elixir SDK](elixir/icelab) | [Installation guide](elixir/icelab/README.md) |
 
 The [C++ helper](cpp) is source-only.
 
@@ -45,8 +45,8 @@ Start with the full examples index in [`apps/EXAMPLES.md`](apps/EXAMPLES.md).
 | Python                  | [`apps/cohere`](apps/cohere)                                   | sync and async SDK CLI usage                                 |
 | Go                      | [`apps/livecart`](apps/livecart)                               | ingest, poll, search, asset listing, and soft delete         |
 | C++                     | [`apps/chips`](apps/chips)                                     | example: calling the API from C++ with CPR and nlohmann/json |
-| Java                    | [Ice Lab Java example](apps/raidzero/java-example)     | Spring Boot REST proxy using the Java SDK                    |
-| Kotlin                  | [Ice Lab Kotlin example](apps/raidzero/kotlin-example) | Ktor REST proxy using the Kotlin SDK                         |
+| Java                    | [Ice Lab Java example](apps/icelab/java-example)     | Spring Boot REST proxy using the Java SDK                    |
+| Kotlin                  | [Ice Lab Kotlin example](apps/icelab/kotlin-example) | Ktor REST proxy using the Kotlin SDK                         |
 | Elixir                  | [`apps/resto_booking_app`](apps/resto_booking_app)             | Phoenix restaurant booking app for The Seasons               |
 | Elixir                  | [`apps/ellie_ai`](apps/ellie_ai)                               | voice AI that answers the booking line for that app          |
 | Rust                    | [`rust`](rust)                                                 | SDK source package; no standalone app example yet            |

@@ -1,4 +1,4 @@
-# raidzero C++ example
+# Ice Lab C++ example
 
 CMake CLI demo for the C++ SDK.
 
@@ -6,7 +6,7 @@ CMake CLI demo for the C++ SDK.
 
 ```bash
 cp .env.example .env
-# fill in RAIDZERO_API_KEY
+# fill in ICELAB_API_KEY
 ```
 
 ## NOTE
