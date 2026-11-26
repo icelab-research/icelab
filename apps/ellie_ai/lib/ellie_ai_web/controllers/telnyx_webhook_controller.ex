@@ -130,7 +130,7 @@ defmodule EllieAiWeb.TelnyxWebhookController do
   # deployed endpoints already carry the public scheme, host and port from runtime config.
   defp media_streaming_url do
     base =
-      System.get_env("NGROK_URL") ||
+      System.get_env("ELLIE_PUBLIC_URL") || System.get_env("NGROK_URL") ||
         Application.get_env(:ellie_ai, :public_url) ||
         EllieAiWeb.Endpoint.url()
 

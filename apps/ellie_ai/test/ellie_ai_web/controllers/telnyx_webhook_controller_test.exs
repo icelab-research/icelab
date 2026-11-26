@@ -152,6 +152,8 @@ defmodule EllieAiWeb.TelnyxWebhookControllerTest do
 
   describe "media streaming URL" do
     setup do
+      ellie_url = System.get_env("ELLIE_PUBLIC_URL")
+      System.delete_env("ELLIE_PUBLIC_URL")
       ngrok_url = System.get_env("NGROK_URL")
       public_url = Application.get_env(:ellie_ai, :public_url)
       endpoint_config = Application.fetch_env!(:ellie_ai, EllieAiWeb.Endpoint)
@@ -170,6 +172,7 @@ defmodule EllieAiWeb.TelnyxWebhookControllerTest do
       EllieAiWeb.Endpoint.config_change([{EllieAiWeb.Endpoint, deployed_config}], [])
 
       on_exit(fn ->
+        if ellie_url, do: System.put_env("ELLIE_PUBLIC_URL", ellie_url), else: System.delete_env("ELLIE_PUBLIC_URL")
         if ngrok_url,
           do: System.put_env("NGROK_URL", ngrok_url),
           else: System.delete_env("NGROK_URL")
@@ -183,12 +186,17 @@ defmodule EllieAiWeb.TelnyxWebhookControllerTest do
     end
 
     for {source, expected_url} <- [
+          {:cloudflare, "wss://cloudflare.example.test/telnyx/media-streaming"},
           {:endpoint, "wss://ellie-staging.example.test/telnyx/media-streaming"},
           {:public_url, "wss://public.example.test/telnyx/media-streaming"},
           {:ngrok, "wss://tunnel.example.test/telnyx/media-streaming"}
         ] do
       test "uses #{source} for the provider media URL", %{conn: conn} do
         case unquote(source) do
+          :cloudflare ->
+            System.put_env("ELLIE_PUBLIC_URL", "https://cloudflare.example.test")
+            System.put_env("NGROK_URL", "https://old.example.test")
+
           :endpoint ->
             :ok
 
