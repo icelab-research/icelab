@@ -13,7 +13,7 @@ Add to `Cargo.toml`:
 
 ```toml
 [dependencies]
-icelab_media = "0.3.0"
+icelab_media = "0.4.0"
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -24,7 +24,7 @@ use icelab_media::IceLabMedia;
 
 let client = IceLabMedia::new(
     "https://api.raidzero.icu",
-    std::env::var("RAIDZERO_API_KEY").unwrap(),
+    std::env::var("ICELAB_API_KEY").unwrap(),
 )?;
 ```
 

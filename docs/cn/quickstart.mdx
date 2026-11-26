@@ -1,6 +1,6 @@
 ---
 title: "快速开始"
-description: "安装 TypeScript SDK,摄取一个视频或音频资产,等待索引完成,并对 raidzero media API 运行你的第一次范围化搜索。"
+description: "安装 TypeScript SDK,摄取一个视频或音频资产,等待索引完成,并对 Ice Lab media API 运行你的第一次范围化搜索。"
 icon: "rocket"
 ---
 
@@ -10,26 +10,26 @@ icon: "rocket"
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @icelab/media@latest
+pnpm add @ice-lab/media@latest
 ```
 
 ```sh npm
-npm install @icelab/media@latest
+npm install @ice-lab/media@latest
 ```
 
 ```sh bun
-bun install @icelab/media@latest
+bun install @ice-lab/media@latest
 ```
 </CodeGroup>
 
 ## 1. 创建客户端
 
 ```ts
-import { IceLabMedia } from "@icelab/media";
+import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 ```
 
@@ -95,11 +95,11 @@ console.log(search.results);
 ## 完整示例
 
 ```ts
-import { IceLabMedia, IceLabMediaError } from "@icelab/media";
+import { IceLabMedia, IceLabMediaError } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 
 try {

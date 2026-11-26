@@ -12,33 +12,33 @@ Sign in to the dashboard and open **Settings → API tokens** to create one. New
 Export the token where the SDK can read it:
 
 ```sh
-export RAIDZERO_API_KEY="sk_live_…"
+export ICELAB_API_KEY="sk_live_…"
 ```
 
 ## Install
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @icelab/media@0.3.0
+pnpm add @ice-lab/media@0.4.0
 ```
 
 ```sh npm
-npm install @icelab/media@0.3.0
+npm install @ice-lab/media@0.4.0
 ```
 
 ```sh bun
-bun add @icelab/media@0.3.0
+bun add @ice-lab/media@0.4.0
 ```
 </CodeGroup>
 
 ## Create a client
 
 ```ts
-import { IceLabMedia } from "@icelab/media";
+import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 ```
 
@@ -90,11 +90,11 @@ Results include `start_ms` and `end_ms` so you can jump a player to the matching
 ## Full example
 
 ```ts
-import { IceLabMedia, IceLabMediaError } from "@icelab/media";
+import { IceLabMedia, IceLabMediaError } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 
 try {

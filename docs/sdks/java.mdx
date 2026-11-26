@@ -12,13 +12,13 @@ Use this SDK when a blocking client fits your service or batch job. Kotlin users
 <CodeGroup>
 ```kotlin build.gradle.kts
 dependencies {
-    implementation("sh.icelab:icelab-media-java:0.3.0")
+    implementation("sh.icelab:icelab-media-java:0.4.0")
 }
 ```
 
 ```groovy build.gradle
 dependencies {
-    implementation 'sh.icelab:icelab-media-java:0.3.0'
+    implementation 'sh.icelab:icelab-media-java:0.4.0'
 }
 ```
 
@@ -26,7 +26,7 @@ dependencies {
 <dependency>
     <groupId>sh.icelab</groupId>
     <artifactId>icelab-media-java</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 </CodeGroup>
@@ -37,7 +37,7 @@ dependencies {
 import sh.icelab.media.IceLabMediaClient;
 
 IceLabMediaClient client = new IceLabMediaClient.Builder()
-    .apiKey(System.getenv("RAIDZERO_API_KEY"))
+    .apiKey(System.getenv("ICELAB_API_KEY"))
     .baseUrl("https://api.raidzero.icu")
     .build();
 ```
@@ -45,8 +45,8 @@ IceLabMediaClient client = new IceLabMediaClient.Builder()
 ## Ingest
 
 ```java
-import icu.raidzero.media.models.IngestRequest;
-import icu.raidzero.media.models.IngestResponse;
+import sh.icelab.media.models.IngestRequest;
+import sh.icelab.media.models.IngestResponse;
 
 IngestRequest req = IngestRequest.fromUrl(
         "call_001",
@@ -63,7 +63,7 @@ String taskId = resp.getTaskId();
 ## Poll until ready
 
 ```java
-import icu.raidzero.media.models.Task;
+import sh.icelab.media.models.Task;
 
 Task task = client.pollTask(taskId, 2000, 120_000);
 
@@ -77,8 +77,8 @@ if ("failed".equals(task.getStatus())) {
 ## Search
 
 ```java
-import icu.raidzero.media.models.SearchRequest;
-import icu.raidzero.media.models.SearchResponse;
+import sh.icelab.media.models.SearchRequest;
+import sh.icelab.media.models.SearchResponse;
 
 SearchRequest req = SearchRequest.query("customer asks about pricing")
     .assetClass("customer_acme")

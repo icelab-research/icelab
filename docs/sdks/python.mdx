@@ -5,12 +5,12 @@ description: "icelab-media Python SDK reference: create sync or async clients, i
 
 `icelab-media` supports Python 3.9 and newer.
 
-Current version: `0.3.0`.
+Current version: `0.4.0`.
 
 ## Install
 
 ```sh
-pip install icelab-media==0.3.0
+pip install icelab-media==0.4.0
 ```
 
 ## Create a client
@@ -22,7 +22,7 @@ from icelab import IceLabMedia
 
 client = IceLabMedia(
     base_url="https://api.raidzero.icu",
-    api_key=os.environ["RAIDZERO_API_KEY"],
+    api_key=os.environ["ICELAB_API_KEY"],
 )
 ```
 
@@ -57,7 +57,7 @@ from icelab import AsyncIceLabMedia
 
 async with AsyncIceLabMedia(
     base_url="https://api.raidzero.icu",
-    api_key=os.environ["RAIDZERO_API_KEY"],
+    api_key=os.environ["ICELAB_API_KEY"],
 ) as client:
     assets = await client.list_assets()
 ```

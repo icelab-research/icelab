@@ -20,7 +20,7 @@ FetchContent_MakeAvailable(icelab)
 target_link_libraries(your_target PRIVATE icelab::icelab)
 ```
 
-Or copy `include/icelab/` and `include/raidzero/` directly into your project and link against CPR and
+Or copy `include/icelab/` directly into your project and link against CPR and
 nlohmann/json yourself.
 
 ## Local build
@@ -29,7 +29,7 @@ nlohmann/json yourself.
 cmake -S . -B build -DICELAB_FETCH_DEPS=ON -DICELAB_INSTALL=OFF
 cmake --build build
 
-# verify canonical and compatibility imports
+# verify the sdk headers
 cmake -S . -B build -DICELAB_TESTS=ON -DICELAB_INSTALL=OFF
 cmake --build build
 ctest --test-dir build --output-on-failure
@@ -43,7 +43,7 @@ ctest --test-dir build --output-on-failure
 #include <icelab/icelab.hpp>
 
 int main() {
-    icelab::IceLabMedia client(std::getenv("RAIDZERO_API_KEY"));
+    icelab::IceLabMedia client(std::getenv("ICELAB_API_KEY"));
 
     icelab::IngestRequest req;
     req.url = "https://example.com/call.mp3";
@@ -88,13 +88,3 @@ Inspect the returned `Result<Empty>` for polling, callback, or cleanup failures.
 ## Example app
 
 [`../apps/chips`](../apps/chips) — CMake CLI demo using this helper.
-
-## Compatibility
-
-Existing `<raidzero/raidzero.hpp>` includes, `raidzero` namespace types,
-`RaidzeroMedia` client names, `raidzero::raidzero` CMake targets, and
-`find_package(raidzero CONFIG REQUIRED)` calls remain supported. The new
-`icelab` namespace and client names are aliases for those same types.
-Installed consumers can use `find_package(icelab CONFIG REQUIRED)` and link
-`icelab::icelab`. Existing `RAIDZERO_*` CMake flags remain defaults for the
-corresponding `ICELAB_*` options.

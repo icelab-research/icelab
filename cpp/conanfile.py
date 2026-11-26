@@ -18,7 +18,7 @@ import os
 
 class IceLabMediaConan(ConanFile):
     name        = "icelab"
-    version     = "0.3.0"
+    version     = "0.4.0"
     license     = "MIT"
     description = "Header-only C++17 helper for the Ice Lab media API"
     url         = "https://github.com/icelab-research/icelab"

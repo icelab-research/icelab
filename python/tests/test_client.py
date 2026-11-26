@@ -3,12 +3,12 @@ import unittest
 
 import httpx
 
-from raidzero import (
-    AsyncRaidzeroMedia,
-    RaidzeroMedia,
-    RaidzeroMediaError,
-    RaidzeroMediaPollTimeoutError,
-    RaidzeroMediaRequestTimeoutError,
+from icelab import (
+    AsyncIceLabMedia,
+    IceLabMedia,
+    IceLabMediaError,
+    IceLabMediaPollTimeoutError,
+    IceLabMediaRequestTimeoutError,
 )
 
 
@@ -45,7 +45,7 @@ def _monitor_event(event_id: str) -> dict:
     }
 
 
-class RaidzeroMediaClientTests(unittest.TestCase):
+class IceLabMediaClientTests(unittest.TestCase):
     def test_ingest_url_sends_request_object(self) -> None:
         seen = {}
 
@@ -56,7 +56,7 @@ class RaidzeroMediaClientTests(unittest.TestCase):
             seen["body"] = json.loads(request.read())
             return httpx.Response(202, json=_ingest_response())
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
@@ -100,7 +100,7 @@ class RaidzeroMediaClientTests(unittest.TestCase):
             seen["body"] = request.read()
             return httpx.Response(202, json=_ingest_response())
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
@@ -135,7 +135,7 @@ class RaidzeroMediaClientTests(unittest.TestCase):
             seen["body"] = json.loads(request.read())
             return httpx.Response(202, json=_ingest_response())
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
@@ -181,7 +181,7 @@ class RaidzeroMediaClientTests(unittest.TestCase):
                 },
             )
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
@@ -221,7 +221,7 @@ class RaidzeroMediaClientTests(unittest.TestCase):
             seen["path"] = request.url.raw_path.decode("ascii")
             return httpx.Response(200, json=_task_response())
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
@@ -238,13 +238,13 @@ class RaidzeroMediaClientTests(unittest.TestCase):
                 json={"error": {"code": "not_found", "message": "missing asset"}},
             )
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
         )
 
-        with self.assertRaises(RaidzeroMediaError) as raised:
+        with self.assertRaises(IceLabMediaError) as raised:
             client.get_asset("video_123")
 
         self.assertEqual(raised.exception.code, "not_found")
@@ -255,14 +255,14 @@ class RaidzeroMediaClientTests(unittest.TestCase):
         def handler(request: httpx.Request) -> httpx.Response:
             raise httpx.ReadTimeout("slow", request=request)
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             timeout_ms=50,
             transport=httpx.MockTransport(handler),
         )
 
-        with self.assertRaises(RaidzeroMediaRequestTimeoutError) as raised:
+        with self.assertRaises(IceLabMediaRequestTimeoutError) as raised:
             client.get_task("task_123")
 
         self.assertEqual(raised.exception.timeout_ms, 50)
@@ -271,13 +271,13 @@ class RaidzeroMediaClientTests(unittest.TestCase):
         def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(200, json=_task_response(status="pending"))
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
         )
 
-        with self.assertRaises(RaidzeroMediaPollTimeoutError) as raised:
+        with self.assertRaises(IceLabMediaPollTimeoutError) as raised:
             client.poll_task("task_123", {"interval_ms": 1, "timeout_ms": 2})
 
         self.assertEqual(raised.exception.task_id, "task_123")
@@ -297,7 +297,7 @@ class RaidzeroMediaClientTests(unittest.TestCase):
                 json={"items": newest_first[offset : offset + 100], "total": 150},
             )
 
-        client = RaidzeroMedia(
+        client = IceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
@@ -315,7 +315,7 @@ class RaidzeroMediaClientTests(unittest.TestCase):
         )
 
 
-class AsyncRaidzeroMediaClientTests(unittest.IsolatedAsyncioTestCase):
+class AsyncIceLabMediaClientTests(unittest.IsolatedAsyncioTestCase):
     async def test_async_ingest_url_sends_request_object(self) -> None:
         seen = {}
 
@@ -323,7 +323,7 @@ class AsyncRaidzeroMediaClientTests(unittest.IsolatedAsyncioTestCase):
             seen["body"] = json.loads(request.read())
             return httpx.Response(202, json=_ingest_response())
 
-        async with AsyncRaidzeroMedia(
+        async with AsyncIceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),
@@ -362,7 +362,7 @@ class AsyncRaidzeroMediaClientTests(unittest.IsolatedAsyncioTestCase):
                 json={"items": newest_first[offset : offset + 100], "total": 150},
             )
 
-        async with AsyncRaidzeroMedia(
+        async with AsyncIceLabMedia(
             base_url=API_BASE_URL,
             api_key="sk_test",
             transport=httpx.MockTransport(handler),

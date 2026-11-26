@@ -24,10 +24,10 @@ Vous pouvez créer autant de jetons que nécessaire et en révoquer un sans touc
     Cliquez sur **Créer un jeton**. Un jeton intitulé `default` est généré et révélé dans la fenêtre.
   </Step>
   <Step title="Installer le SDK">
-    Copiez la commande `pnpm add @icelab/media` et exécutez-la dans votre projet.
+    Copiez la commande `pnpm add @ice-lab/media` et exécutez-la dans votre projet.
   </Step>
   <Step title="Ingérer votre premier appel">
-    Copiez l'extrait de démarrage, collez votre jeton dans `RAIDZERO_TOKEN` et exécutez-le.
+    Copiez l'extrait de démarrage, collez votre jeton dans `ICELAB_TOKEN` et exécutez-le.
   </Step>
 </Steps>
 
@@ -62,11 +62,11 @@ Les jetons dont la date d'expiration est passée sont marqués **Expiré** et ce
 Définissez le jeton dans une variable d'environnement et passez-la au client SDK. Ne committez jamais de jetons.
 
 ```ts
-import { IceLabMedia } from "@icelab/media";
+import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
 });
 ```
 
@@ -74,7 +74,7 @@ Si vous appelez l'API REST directement, envoyez le jeton dans l'en-tête `X-API-
 
 ```sh
 curl https://api.raidzero.icu/api/v1/assets \
-  -H "X-API-Key: $RAIDZERO_API_KEY"
+  -H "X-API-Key: $ICELAB_API_KEY"
 ```
 
 Un jeton invalide ou révoqué renvoie le code d'erreur `unauthorized`. Voir l'[aperçu du SDK](/sdks/overview) pour la table complète des erreurs.

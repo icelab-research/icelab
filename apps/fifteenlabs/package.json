@@ -2,7 +2,7 @@
   "name": "fifteenlabs-ts",
   "private": true,
   "version": "0.0.1",
-  "description": "raidzero media SDK demo — Fastify server + search UI",
+  "description": "Ice Lab media SDK demo — Fastify server + search UI",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@fastify/static": "^8.0.0",
-    "@icelab/media": "workspace:*",
+    "@ice-lab/media": "workspace:*",
     "fastify": "^5.2.1"
   },
   "devDependencies": {

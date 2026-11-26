@@ -1,4 +1,4 @@
-//! `RaidzeroMedia` — the main async client for the raidzero media API.
+//! `IceLabMedia` — the main async client for the ice lab media api.
 //!
 //! construct once, reuse across tasks. the underlying `reqwest::Client`
 //! connection pool is shared, so cloning is cheap.
@@ -12,7 +12,7 @@ use reqwest::{header, Client, StatusCode};
 use tokio::time::Instant;
 
 use crate::{
-    error::RaidzeroMediaError,
+    error::IceLabMediaError,
     types::{
         AlertOptions, Asset, AssetListResponse, CreateMonitorRequest, IngestRequest,
         IngestResponse, Monitor, MonitorEvent, MonitorEventListResponse, MonitorListResponse,
@@ -20,28 +20,28 @@ use crate::{
     },
 };
 
-fn is_retryable_alert_error(error: &RaidzeroMediaError) -> bool {
+fn is_retryable_alert_error(error: &IceLabMediaError) -> bool {
     match error {
-        RaidzeroMediaError::Http(_) => true,
-        RaidzeroMediaError::Api { status, .. } => *status == 429 || *status >= 500,
+        IceLabMediaError::Http(_) => true,
+        IceLabMediaError::Api { status, .. } => *status == 429 || *status >= 500,
         _ => false,
     }
 }
 
-/// async client for the raidzero media API.
+/// async client for the ice lab media api.
 ///
 /// ```no_run
-/// # use icelab_media::RaidzeroMedia;
-/// let client = RaidzeroMedia::new("https://api.raidzero.icu", "your-api-key");
+/// # use icelab_media::IceLabMedia;
+/// let client = IceLabMedia::new("https://api.raidzero.icu", "your-api-key");
 /// ```
 #[derive(Clone, Debug)]
-pub struct RaidzeroMedia {
+pub struct IceLabMedia {
     base_url: String,
     http: Client,
 }
 
-impl RaidzeroMedia {
-    /// Creates a new RaidzeroMedia client configured with a base URL and API key.
+impl IceLabMedia {
+    /// Creates a new IceLabMedia client configured with a base URL and API key.
     ///
     /// The provided `base_url` should not have a trailing slash. The `api_key` is attached to every request
     /// as a bearer token and is marked sensitive in the underlying HTTP client.
@@ -49,9 +49,9 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```
-    /// use icelab_media::RaidzeroMedia;
+    /// use icelab_media::IceLabMedia;
     ///
-    /// let client = RaidzeroMedia::new("https://api.example.com", "my-secret-key");
+    /// let client = IceLabMedia::new("https://api.example.com", "my-secret-key");
     /// ```
     pub fn new(base_url: impl Into<String>, api_key: impl Into<String>) -> Self {
         let mut auth_value = header::HeaderValue::from_str(&format!("Bearer {}", api_key.into()))
@@ -79,7 +79,7 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```ignore
-    /// let client = RaidzeroMedia { base_url: "https://api.example.com".to_string(), http: reqwest::Client::new() };
+    /// let client = IceLabMedia { base_url: "https://api.example.com".to_string(), http: reqwest::Client::new() };
     /// let full = client.url("/api/v1/ingest");
     /// assert_eq!(full, "https://api.example.com/api/v1/ingest");
     /// ```
@@ -91,21 +91,21 @@ impl RaidzeroMedia {
         percent_encoding::utf8_percent_encode(value, percent_encoding::NON_ALPHANUMERIC).to_string()
     }
 
-    /// Converts a non-success HTTP response into an `RaidzeroMediaError` and otherwise returns the original response.
+    /// Converts a non-success HTTP response into an `IceLabMediaError` and otherwise returns the original response.
     ///
     /// If the response status is not in the 2xx range, the function reads the response body (falling back to an empty body on read failure)
-    /// and produces an `RaidzeroMediaError` constructed from the numeric status code and response bytes.
+    /// and produces an `IceLabMediaError` constructed from the numeric status code and response bytes.
     ///
     /// # Returns
     ///
-    /// `Ok(response)` when the response status is 2xx, `Err(RaidzeroMediaError::Api { .. })` containing the status and body otherwise.
-    async fn check(response: reqwest::Response) -> Result<reqwest::Response, RaidzeroMediaError> {
+    /// `Ok(response)` when the response status is 2xx, `Err(IceLabMediaError::Api { .. })` containing the status and body otherwise.
+    async fn check(response: reqwest::Response) -> Result<reqwest::Response, IceLabMediaError> {
         if response.status().is_success() {
             return Ok(response);
         }
         let status = response.status().as_u16();
         let body = response.bytes().await.unwrap_or_default();
-        Err(RaidzeroMediaError::from_response(status, &body))
+        Err(IceLabMediaError::from_response(status, &body))
     }
 
     // ─── public API ───────────────────────────────────────────────────────────
@@ -119,11 +119,11 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```no_run
-    /// use icelab_media::{RaidzeroMedia, types::IngestRequest};
+    /// use icelab_media::{IceLabMedia, types::IngestRequest};
     ///
     /// #[tokio::main]
     /// async fn main() {
-    ///     let client = RaidzeroMedia::new("https://api.example.com", "my-api-key");
+    ///     let client = IceLabMedia::new("https://api.example.com", "my-api-key");
     ///     let request = IngestRequest::from_url_with_asset_id("video-1", "https://example.com/video.mp4");
     ///     let response = client.ingest(&request).await.unwrap();
     ///     // response contains a task id to poll for progress
@@ -132,7 +132,7 @@ impl RaidzeroMedia {
     pub async fn ingest(
         &self,
         request: &IngestRequest,
-    ) -> Result<IngestResponse, RaidzeroMediaError> {
+    ) -> Result<IngestResponse, IceLabMediaError> {
         let response = self
             .http
             .post(self.url("/api/v1/ingest"))
@@ -149,20 +149,20 @@ impl RaidzeroMedia {
     ///
     /// # Errors
     ///
-    /// Returns `RaidzeroMediaError` if the HTTP request fails, the response has a non-success status, or the response body cannot be parsed as a `Task`.
+    /// Returns `IceLabMediaError` if the HTTP request fails, the response has a non-success status, or the response body cannot be parsed as a `Task`.
     ///
     /// # Examples
     ///
     /// ```no_run
-    /// use icelab_media::RaidzeroMedia;
+    /// use icelab_media::IceLabMedia;
     ///
     /// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
-    /// let client = RaidzeroMedia::new("https://api.example.com", "my-api-key");
+    /// let client = IceLabMedia::new("https://api.example.com", "my-api-key");
     /// let task = client.get_task("task-id-123").await?;
     /// println!("task id: {}", task.task_id);
     /// # Ok(()) }
     /// ```
-    pub async fn get_task(&self, task_id: impl Into<String>) -> Result<Task, RaidzeroMediaError> {
+    pub async fn get_task(&self, task_id: impl Into<String>) -> Result<Task, IceLabMediaError> {
         let response = self
             .http
             .get(self.url(&format!(
@@ -181,16 +181,16 @@ impl RaidzeroMedia {
     ///
     /// # Returns
     ///
-    /// `Ok(Task)` when the task reaches a terminal state; `Err(RaidzeroMediaError::PollTimeout { task_id })` if the timeout elapses before a terminal state; other `Err(RaidzeroMediaError)` values if fetching the task fails.
+    /// `Ok(Task)` when the task reaches a terminal state; `Err(IceLabMediaError::PollTimeout { task_id })` if the timeout elapses before a terminal state; other `Err(IceLabMediaError)` values if fetching the task fails.
     ///
     /// # Examples
     ///
     /// ```no_run
     /// use std::time::Duration;
-    /// use icelab_media::RaidzeroMedia;
+    /// use icelab_media::IceLabMedia;
     ///
     /// # async fn doc_example() -> Result<(), Box<dyn std::error::Error>> {
-    /// let client = RaidzeroMedia::new("https://api.example.com", "api-key");
+    /// let client = IceLabMedia::new("https://api.example.com", "api-key");
     /// let task = client
     ///     .poll_task("my-task-id", Duration::from_secs(2), Duration::from_secs(60))
     ///     .await?;
@@ -202,7 +202,7 @@ impl RaidzeroMedia {
         task_id: impl Into<String>,
         interval: Duration,
         timeout: Duration,
-    ) -> Result<Task, RaidzeroMediaError> {
+    ) -> Result<Task, IceLabMediaError> {
         let task_id = task_id.into();
         let deadline = Instant::now() + timeout;
 
@@ -212,7 +212,7 @@ impl RaidzeroMedia {
                 return Ok(task);
             }
             if Instant::now() >= deadline {
-                return Err(RaidzeroMediaError::PollTimeout {
+                return Err(IceLabMediaError::PollTimeout {
                     task_id: task_id.clone(),
                 });
             }
@@ -223,15 +223,15 @@ impl RaidzeroMedia {
     /// Lists assets with optional pagination.
     ///
     /// If `page` or `limit` is `None`, the server's default values are used. The response
-    /// is parsed as an `AssetListResponse` on success; errors are returned as `RaidzeroMediaError`.
+    /// is parsed as an `AssetListResponse` on success; errors are returned as `IceLabMediaError`.
     ///
     /// # Examples
     ///
     /// ```no_run
-    /// use icelab_media::client::RaidzeroMedia;
+    /// use icelab_media::client::IceLabMedia;
     ///
     /// // Create the client (example credentials)
-    /// let client = RaidzeroMedia::new("https://api.example.com", "api-key");
+    /// let client = IceLabMedia::new("https://api.example.com", "api-key");
     ///
     /// // Fetch the first page with up to 50 items
     /// let resp = tokio::runtime::Runtime::new().unwrap().block_on(async {
@@ -243,7 +243,7 @@ impl RaidzeroMedia {
         &self,
         page: Option<u32>,
         limit: Option<u32>,
-    ) -> Result<AssetListResponse, RaidzeroMediaError> {
+    ) -> Result<AssetListResponse, IceLabMediaError> {
         let mut request = self.http.get(self.url("/api/v1/assets"));
 
         if let Some(p) = page {
@@ -259,21 +259,21 @@ impl RaidzeroMedia {
 
     /// Retrieve an asset by its ID.
     ///
-    /// On success returns the requested `Asset`. On error returns `RaidzeroMediaError`.
+    /// On success returns the requested `Asset`. On error returns `IceLabMediaError`.
     ///
     /// # Examples
     ///
     /// ```no_run
-    /// # use icelab_media::RaidzeroMedia;
+    /// # use icelab_media::IceLabMedia;
     /// #[tokio::main]
     /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    ///     let client = RaidzeroMedia::new("https://api.example.com", "my-api-key");
+    ///     let client = IceLabMedia::new("https://api.example.com", "my-api-key");
     ///     let asset = client.get_asset("asset-id").await?;
     ///     println!("{}", asset.asset_id());
     ///     Ok(())
     /// }
     /// ```
-    pub async fn get_asset(&self, id: impl Into<String>) -> Result<Asset, RaidzeroMediaError> {
+    pub async fn get_asset(&self, id: impl Into<String>) -> Result<Asset, IceLabMediaError> {
         let response = self
             .http
             .get(self.url(&format!(
@@ -293,20 +293,20 @@ impl RaidzeroMedia {
     ///
     /// # Returns
     ///
-    /// `Ok(())` if the server returns 204 No Content, `Err(RaidzeroMediaError)` otherwise.
+    /// `Ok(())` if the server returns 204 No Content, `Err(IceLabMediaError)` otherwise.
     ///
     /// # Examples
     ///
     /// ```no_run
-    /// use icelab_media::{RaidzeroMedia, RaidzeroMediaError};
+    /// use icelab_media::{IceLabMedia, IceLabMediaError};
     ///
-    /// # async fn run() -> Result<(), RaidzeroMediaError> {
-    /// let client = RaidzeroMedia::new("https://api.example.com", "api-key");
+    /// # async fn run() -> Result<(), IceLabMediaError> {
+    /// let client = IceLabMedia::new("https://api.example.com", "api-key");
     /// client.delete_asset("asset-id").await?;
     /// # Ok(())
     /// # }
     /// ```
-    pub async fn delete_asset(&self, id: impl Into<String>) -> Result<(), RaidzeroMediaError> {
+    pub async fn delete_asset(&self, id: impl Into<String>) -> Result<(), IceLabMediaError> {
         let response = self
             .http
             .delete(self.url(&format!(
@@ -323,7 +323,7 @@ impl RaidzeroMedia {
         }
         let status_u16 = status.as_u16();
         let body = response.bytes().await.unwrap_or_default();
-        Err(RaidzeroMediaError::from_response(status_u16, &body))
+        Err(IceLabMediaError::from_response(status_u16, &body))
     }
 
     /// Perform a semantic search over ingested media and return matching results.
@@ -333,10 +333,10 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```no_run
-    /// use icelab_media::{RaidzeroMedia, types::SearchRequest};
+    /// use icelab_media::{IceLabMedia, types::SearchRequest};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// let client = RaidzeroMedia::new("https://api.example.com", "API_KEY");
+    /// let client = IceLabMedia::new("https://api.example.com", "API_KEY");
     /// let request = SearchRequest::new("product launch");
     /// let response = client.search(&request).await?;
     /// // use `response`
@@ -346,7 +346,7 @@ impl RaidzeroMedia {
     pub async fn search(
         &self,
         request: &SearchRequest,
-    ) -> Result<SearchResponse, RaidzeroMediaError> {
+    ) -> Result<SearchResponse, IceLabMediaError> {
         let response = self
             .http
             .post(self.url("/api/v1/search"))
@@ -358,7 +358,7 @@ impl RaidzeroMedia {
     }
 
     /// List native transcript prefixes visible to this API key.
-    pub async fn list_prefixes(&self) -> Result<PrefixListResponse, RaidzeroMediaError> {
+    pub async fn list_prefixes(&self) -> Result<PrefixListResponse, IceLabMediaError> {
         let response = self.http.get(self.url("/api/v1/prefixes")).send().await?;
         Ok(Self::check(response).await?.json().await?)
     }
@@ -369,7 +369,7 @@ impl RaidzeroMedia {
     pub async fn create_monitor(
         &self,
         request: &CreateMonitorRequest,
-    ) -> Result<Monitor, RaidzeroMediaError> {
+    ) -> Result<Monitor, IceLabMediaError> {
         let response = self
             .http
             .post(self.url("/api/v1/monitors"))
@@ -381,7 +381,7 @@ impl RaidzeroMedia {
     }
 
     /// List all monitors.
-    pub async fn list_monitors(&self) -> Result<MonitorListResponse, RaidzeroMediaError> {
+    pub async fn list_monitors(&self) -> Result<MonitorListResponse, IceLabMediaError> {
         let response = self.http.get(self.url("/api/v1/monitors")).send().await?;
 
         Ok(Self::check(response).await?.json().await?)
@@ -391,7 +391,7 @@ impl RaidzeroMedia {
     pub async fn get_monitor(
         &self,
         monitor_id: impl Into<String>,
-    ) -> Result<Monitor, RaidzeroMediaError> {
+    ) -> Result<Monitor, IceLabMediaError> {
         let response = self
             .http
             .get(self.url(&format!("/api/v1/monitors/{}", monitor_id.into())))
@@ -406,7 +406,7 @@ impl RaidzeroMedia {
         &self,
         monitor_id: impl Into<String>,
         request: &UpdateMonitorRequest,
-    ) -> Result<Monitor, RaidzeroMediaError> {
+    ) -> Result<Monitor, IceLabMediaError> {
         let response = self
             .http
             .patch(self.url(&format!("/api/v1/monitors/{}", monitor_id.into())))
@@ -421,7 +421,7 @@ impl RaidzeroMedia {
     pub async fn delete_monitor(
         &self,
         monitor_id: impl Into<String>,
-    ) -> Result<(), RaidzeroMediaError> {
+    ) -> Result<(), IceLabMediaError> {
         let response = self
             .http
             .delete(self.url(&format!("/api/v1/monitors/{}", monitor_id.into())))
@@ -439,7 +439,7 @@ impl RaidzeroMedia {
         matched_only: Option<bool>,
         limit: Option<u64>,
         offset: Option<u64>,
-    ) -> Result<MonitorEventListResponse, RaidzeroMediaError> {
+    ) -> Result<MonitorEventListResponse, IceLabMediaError> {
         let mut request = self
             .http
             .get(self.url(&format!("/api/v1/monitors/{}/events", monitor_id.into())));
@@ -469,7 +469,7 @@ impl RaidzeroMedia {
         callback: impl Fn(MonitorEvent) + Send + 'static,
         interval: Duration,
         opts: AlertOptions,
-    ) -> Result<AlertHandle, RaidzeroMediaError> {
+    ) -> Result<AlertHandle, IceLabMediaError> {
         let mut req = CreateMonitorRequest::new(text);
         req.slug = opts.slug;
         req.project_id = opts.project_id;
@@ -503,7 +503,7 @@ impl RaidzeroMedia {
 
                 'pages: loop {
                     if page_count >= 1_000 {
-                        return Err(RaidzeroMediaError::AlertPaginationOverflow);
+                        return Err(IceLabMediaError::AlertPaginationOverflow);
                     }
                     page_count += 1;
                     let resp = match client_clone
@@ -575,18 +575,18 @@ impl RaidzeroMedia {
     }
 }
 
-/// handle returned by `RaidzeroMedia::alert()`. call `stop()` to cancel
+/// handle returned by `IceLabMedia::alert()`. call `stop()` to cancel
 /// polling and delete the underlying monitor.
 pub struct AlertHandle {
     pub monitor_id: String,
     stop_flag: Arc<AtomicBool>,
-    task: tokio::task::JoinHandle<Result<(), RaidzeroMediaError>>,
-    client: RaidzeroMedia,
+    task: tokio::task::JoinHandle<Result<(), IceLabMediaError>>,
+    client: IceLabMedia,
 }
 
 impl AlertHandle {
     /// stop polling and delete the monitor. consumes the handle.
-    pub async fn stop(self) -> Result<(), RaidzeroMediaError> {
+    pub async fn stop(self) -> Result<(), IceLabMediaError> {
         self.stop_flag.store(true, Ordering::Relaxed);
         self.task.abort();
         let poll_result = match self.task.await {
@@ -600,7 +600,7 @@ impl AlertHandle {
             (Ok(()), Ok(())) => Ok(()),
             (Err(polling), Ok(())) => Err(polling),
             (Ok(()), Err(cleanup)) => Err(cleanup),
-            (Err(polling), Err(cleanup)) => Err(RaidzeroMediaError::AlertCleanup {
+            (Err(polling), Err(cleanup)) => Err(IceLabMediaError::AlertCleanup {
                 polling: polling.to_string(),
                 cleanup: cleanup.to_string(),
             }),
@@ -611,16 +611,16 @@ impl AlertHandle {
 #[cfg(test)]
 mod tests {
     use super::is_retryable_alert_error;
-    use crate::error::RaidzeroMediaError;
+    use crate::error::IceLabMediaError;
 
     #[test]
     fn alert_retries_only_transient_api_failures() {
-        let rate_limited = RaidzeroMediaError::Api {
+        let rate_limited = IceLabMediaError::Api {
             code: "rate_limited".into(),
             message: "retry later".into(),
             status: 429,
         };
-        let invalid = RaidzeroMediaError::Api {
+        let invalid = IceLabMediaError::Api {
             code: "invalid".into(),
             message: "bad request".into(),
             status: 400,

@@ -2,12 +2,12 @@
 
 Go SDK for the Ice Lab media API.
 
-Version: `v0.3.0`
+Version: `v0.4.0`
 
 ## Installation
 
 ```sh
-go get github.com/icelab-research/icelab/go@v0.3.0
+go get github.com/icelab-research/icelab/go@v0.4.0
 ```
 
 For local development in this repo:
@@ -27,12 +27,12 @@ import (
  "fmt"
  "os"
 
- "github.com/icelab-research/icelab/go/icelab"
+ "github.com/icelab-research/icelab/go"
 )
 
 func main() {
  ctx := context.Background()
- client := icelab.New("https://api.raidzero.icu", os.Getenv("RAIDZERO_API_KEY"))
+ client := icelab.New("https://api.raidzero.icu", os.Getenv("ICELAB_API_KEY"))
 
  ingest, err := client.Ingest(ctx, icelab.IngestRequest{
   Source:    "url",
@@ -93,10 +93,3 @@ temporary monitor, and returns polling, callback, or cleanup failures.
 
 - [`../apps/livecart`](../apps/livecart) - CLI demo for ingest, poll, search,
   listing, and cleanup.
-
-## Compatibility
-
-The original `github.com/icelab-research/icelab/go` import keeps its `raidzero`
-package name so existing source continues to compile. The canonical `icelab`
-package re-exports the same client and request types; values can pass between
-both imports without conversion. The module path is unchanged.

@@ -2,12 +2,12 @@
 
 Async Rust SDK for the Ice Lab media API.
 
-Version: `0.3.0`
+Version: `0.4.0`
 
 ## Installation
 
 ```sh
-cargo add icelab_media@0.3.0
+cargo add icelab_media@0.4.0
 ```
 
 For local development in this repo:
@@ -30,7 +30,7 @@ use icelab_media::{
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = IceLabMedia::new(
         "https://api.raidzero.icu",
-        std::env::var("RAIDZERO_API_KEY")?,
+        std::env::var("ICELAB_API_KEY")?,
     );
 
     let ingest = client
@@ -89,16 +89,3 @@ temporary monitor, and returns polling, callback, or cleanup failures.
 There is no standalone Rust app example yet. The crate-level examples live in
 [`src/lib.rs`](src/lib.rs) and the client examples live in
 [`src/client.rs`](src/client.rs).
-
-## Compatibility
-
-`RaidzeroMedia` and `RaidzeroMediaError` remain aliases for the same client and
-error types. To keep existing `use raidzero_media::...` imports when adopting
-the new package, use a Cargo dependency alias:
-
-```toml
-[dependencies]
-raidzero_media = { package = "icelab_media", version = "0.3.0" }
-```
-
-Existing published `raidzero_media` versions remain separate registry packages.

@@ -6,14 +6,14 @@ import (
 	"errors"
 	"fmt"
 
-	raidzero "github.com/icelab-research/icelab/go"
+	"github.com/icelab-research/icelab/go"
 )
 
 // ManageAssets demonstrates the three asset management methods:
 //   - ListAssets: browse indexed assets with pagination
 //   - GetAsset: fetch full detail for one asset, with typed 404 handling
 //   - DeleteAsset: soft-delete assets by ID (pass nil deleteIDs to skip)
-func ManageAssets(ctx context.Context, client *raidzero.Client, spotAssetID string, deleteIDs []string) error {
+func ManageAssets(ctx context.Context, client *icelab.Client, spotAssetID string, deleteIDs []string) error {
 	fmt.Println("── asset list (page 1, limit 5) ──────────────────────────────")
 	list, err := client.ListAssets(ctx, 1, 5)
 	if err != nil {
@@ -35,7 +35,7 @@ func ManageAssets(ctx context.Context, client *raidzero.Client, spotAssetID stri
 		if err != nil {
 			// typed check: a 404 is a known, recoverable state (asset was deleted or
 			// never existed). anything else (auth, network) is an unexpected failure.
-			var apiErr *raidzero.Error
+			var apiErr *icelab.Error
 			if errors.As(err, &apiErr) && apiErr.Status == 404 {
 				fmt.Printf("  asset %s not found (already deleted?)\n", spotAssetID)
 			} else {
@@ -59,7 +59,7 @@ func ManageAssets(ctx context.Context, client *raidzero.Client, spotAssetID stri
 		fmt.Println("\n── delete assets ─────────────────────────────────────────────")
 		for _, id := range deleteIDs {
 			if err := client.DeleteAsset(ctx, id); err != nil {
-				var apiErr *raidzero.Error
+				var apiErr *icelab.Error
 				if errors.As(err, &apiErr) {
 					fmt.Printf("  ✗ %s: [HTTP %d] %s\n", id, apiErr.Status, apiErr.Message)
 				} else {

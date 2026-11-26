@@ -30,10 +30,5 @@ pub mod error;
 pub mod types;
 
 // flatten the most-used items to the crate root for ergonomic imports
-pub use client::RaidzeroMedia;
-pub use error::RaidzeroMediaError;
-
-/// ice lab client; compatible with the original client type.
-pub use client::RaidzeroMedia as IceLabMedia;
-/// ice lab error; compatible with the original error type.
-pub use error::RaidzeroMediaError as IceLabMediaError;
+pub use client::IceLabMedia;
+pub use error::IceLabMediaError;

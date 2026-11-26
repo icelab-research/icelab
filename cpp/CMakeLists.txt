@@ -1,18 +1,15 @@
 cmake_minimum_required(VERSION 3.20)
-project(icelab VERSION 0.3.0 LANGUAGES CXX)
+project(icelab VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # ── options ────────────────────────────────────────────────────────────────
-option(RAIDZERO_INSTALL "Install cmake targets and headers" ON)
-option(RAIDZERO_EXAMPLES "Build the bundled examples" OFF)
-option(RAIDZERO_FETCH_DEPS "Fetch missing C++ dependencies with FetchContent" ON)
-option(ICELAB_INSTALL "Install cmake targets and headers" ${RAIDZERO_INSTALL})
-option(ICELAB_EXAMPLES "Build the bundled examples" ${RAIDZERO_EXAMPLES})
-option(ICELAB_FETCH_DEPS "Fetch missing C++ dependencies with FetchContent" ${RAIDZERO_FETCH_DEPS})
-option(ICELAB_TESTS "Build SDK compatibility checks" OFF)
+option(ICELAB_INSTALL "Install cmake targets and headers" ON)
+option(ICELAB_EXAMPLES "Build the bundled examples" OFF)
+option(ICELAB_FETCH_DEPS "Fetch missing C++ dependencies with FetchContent" ON)
+option(ICELAB_TESTS "Build SDK smoke checks" OFF)
 
 find_package(nlohmann_json CONFIG QUIET)
 find_package(cpr CONFIG QUIET)
@@ -55,29 +52,28 @@ endif()
 
 # ── interface library ──────────────────────────────────────────────────────
 # header-only: INTERFACE target, no compiled translation units
-add_library(raidzero INTERFACE)
-add_library(raidzero::raidzero ALIAS raidzero)
-add_library(icelab::icelab ALIAS raidzero)
+add_library(icelab INTERFACE)
+add_library(icelab::icelab ALIAS icelab)
 
-target_include_directories(raidzero
+target_include_directories(icelab
     INTERFACE
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
 )
 
-target_link_libraries(raidzero
+target_link_libraries(icelab
     INTERFACE
         nlohmann_json::nlohmann_json
         cpr::cpr
 )
 
-target_compile_features(raidzero INTERFACE cxx_std_17)
+target_compile_features(icelab INTERFACE cxx_std_17)
 
 if(ICELAB_TESTS)
     enable_testing()
-    add_executable(icelab_compatibility tests/compatibility.cpp)
-    target_link_libraries(icelab_compatibility PRIVATE icelab::icelab)
-    add_test(NAME icelab_compatibility COMMAND icelab_compatibility)
+    add_executable(icelab_smoke tests/smoke.cpp)
+    target_link_libraries(icelab_smoke PRIVATE icelab::icelab)
+    add_test(NAME icelab_smoke COMMAND icelab_smoke)
 endif()
 
 # ── optional examples ──────────────────────────────────────────────────────
@@ -91,8 +87,8 @@ if(ICELAB_INSTALL)
     include(CMakePackageConfigHelpers)
 
     install(
-        TARGETS raidzero
-        EXPORT  raidzeroTargets
+        TARGETS icelab
+        EXPORT  icelabTargets
     )
 
     install(
@@ -101,22 +97,10 @@ if(ICELAB_INSTALL)
     )
 
     install(
-        EXPORT      raidzeroTargets
-        FILE        raidzeroTargets.cmake
-        NAMESPACE   raidzero::
-        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/raidzero
-    )
-
-    write_basic_package_version_file(
-        "${CMAKE_CURRENT_BINARY_DIR}/raidzeroConfigVersion.cmake"
-        VERSION       ${PROJECT_VERSION}
-        COMPATIBILITY SameMajorVersion
-    )
-
-    configure_package_config_file(
-        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/raidzeroConfig.cmake.in"
-        "${CMAKE_CURRENT_BINARY_DIR}/raidzeroConfig.cmake"
-        INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/raidzero
+        EXPORT      icelabTargets
+        FILE        icelabTargets.cmake
+        NAMESPACE   icelab::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/icelab
     )
 
     write_basic_package_version_file(
@@ -136,12 +120,5 @@ if(ICELAB_INSTALL)
             "${CMAKE_CURRENT_BINARY_DIR}/icelabConfig.cmake"
             "${CMAKE_CURRENT_BINARY_DIR}/icelabConfigVersion.cmake"
         DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/icelab
-    )
-
-    install(
-        FILES
-            "${CMAKE_CURRENT_BINARY_DIR}/raidzeroConfig.cmake"
-            "${CMAKE_CURRENT_BINARY_DIR}/raidzeroConfigVersion.cmake"
-        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/raidzero
     )
 endif()

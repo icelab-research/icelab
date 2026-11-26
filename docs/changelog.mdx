@@ -5,11 +5,35 @@ description: "Product updates and changes to Ice Lab."
 
 <Update label="November 26, 2026">
 
+## Ice Lab SDK 0.4.0 — clean rename
+
+The SDK implementations now use Ice Lab names directly. Legacy client symbols,
+import packages, namespaces and compatibility aliases are removed.
+
+- Python imports come from `icelab`; the `raidzero` module is removed.
+- Go imports use `github.com/icelab-research/icelab/go` with package `icelab`;
+  the temporary `/go/icelab` facade is removed.
+- Java and Kotlin use `sh.icelab.media`, including Java models under
+  `sh.icelab.media.models`.
+- Elixir uses `IceLabMedia`, `IceLabMedia.Client` and `IceLabMedia.Error`,
+  with source under `elixir/icelab`.
+- C++ uses `<icelab/icelab.hpp>` and `icelab::icelab`; legacy headers, targets
+  and build options are removed.
+- TypeScript exports `IceLabMedia` and `IceLabMediaError` names directly.
+
+SDK examples now read `ICELAB_API_KEY` and `ICELAB_BASE_URL`. The configured
+service hostname is unchanged. This is a breaking source migration; existing
+0.3.0 tags are unchanged. Registry publication remains a separate release step.
+
+</Update>
+
+<Update label="November 26, 2026">
+
 ## Ice Lab SDK 0.3.0
 
 The ingest and search SDKs use Ice Lab package names:
 
-- TypeScript — `@icelab/media`
+- TypeScript — `@ice-lab/media`
 - Python — `icelab-media`, imported as `icelab`
 - Rust — `icelab_media`
 - Elixir — `:icelab`, with the `IceLabMedia` module

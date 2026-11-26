@@ -1,4 +1,4 @@
-// raidzero media SDK demo — concurrent ingest + search + asset management.
+// Ice Lab media SDK demo — concurrent ingest + search + asset management.
 //
 // usage:
 //
@@ -14,7 +14,7 @@ import (
 
 	"github.com/icelab-research/icelab/apps/livecart/config"
 	"github.com/icelab-research/icelab/apps/livecart/internal/example"
-	raidzero "github.com/icelab-research/icelab/go"
+	"github.com/icelab-research/icelab/go"
 )
 
 // main parses command-line flags, loads configuration, ingests one or more media URLs
@@ -78,9 +78,9 @@ func main() {
 	}
 
 	// NewWithHTTPClient lets you inject a custom transport for retries or proxies.
-	// For most cases raidzero.New(baseURL, apiKey) is sufficient.
-	_ = raidzero.NewWithHTTPClient // documented; available when you need it
-	client := raidzero.New(cfg.BaseURL, cfg.APIKey)
+	// For most cases icelab.New(baseURL, apiKey) is sufficient.
+	_ = icelab.NewWithHTTPClient // documented; available when you need it
+	client := icelab.New(cfg.BaseURL, cfg.APIKey)
 	ctx := context.Background()
 
 	// metadata is attached to every ingest request — useful for attribution and filtering later.

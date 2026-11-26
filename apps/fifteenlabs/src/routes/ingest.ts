@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { IceLabMedia } from "@icelab/media";
+import { IceLabMedia } from "@ice-lab/media";
 import { config } from "../config.js";
 
 /**

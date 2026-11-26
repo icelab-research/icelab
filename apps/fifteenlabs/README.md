@@ -7,7 +7,7 @@ asset listing.
 
 ```bash
 cp .env.example .env
-# fill in RAIDZERO_API_KEY
+# fill in ICELAB_API_KEY
 ```
 
 ## smoke check

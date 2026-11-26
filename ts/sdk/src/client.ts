@@ -1,7 +1,7 @@
 import {
-  RaidzeroMediaError,
-  RaidzeroMediaPollTimeoutError,
-  RaidzeroMediaRequestTimeoutError,
+  IceLabMediaError,
+  IceLabMediaPollTimeoutError,
+  IceLabMediaRequestTimeoutError,
 } from "./errors.js";
 import type {
   AlertHandle,
@@ -76,18 +76,18 @@ function toUploadBlob(
 
 const DEFAULT_BASE_URL = "https://api.raidzero.icu";
 
-// reads RAIDZERO_BASE_URL from the environment when available (node / edge runtimes).
+// reads ICELAB_BASE_URL from the environment when available (node / edge runtimes).
 // falls back to the production URL so browser bundles work without any config.
 function resolveBaseUrl(explicit?: string): string {
   if (explicit) return explicit;
-  if (typeof process !== "undefined" && process.env?.RAIDZERO_BASE_URL) {
-    return process.env.RAIDZERO_BASE_URL;
+  if (typeof process !== "undefined" && process.env?.ICELAB_BASE_URL) {
+    return process.env.ICELAB_BASE_URL;
   }
   return DEFAULT_BASE_URL;
 }
 
-export type RaidzeroMediaOptions = {
-  /** base URL of the media API. defaults to RAIDZERO_BASE_URL env var, then "https://api.raidzero.icu". */
+export type IceLabMediaOptions = {
+  /** base URL of the media API. defaults to ICELAB_BASE_URL env var, then "https://api.raidzero.icu". */
   baseUrl?: string;
   /** API key sent as a bearer token */
   apiKey: string;
@@ -96,21 +96,21 @@ export type RaidzeroMediaOptions = {
 };
 
 /**
- * SDK client for the raidzero media API.
+ * SDK client for the ice lab media API.
  *
  * @example
  * ```ts
- * const client = new RaidzeroMedia({
- *   apiKey: process.env.RAIDZERO_API_KEY!,
+ * const client = new IceLabMedia({
+ *   apiKey: process.env.ICELAB_API_KEY!,
  * });
  * ```
  */
-export class RaidzeroMedia {
+export class IceLabMedia {
   private readonly baseUrl: string;
   private readonly headers: Record<string, string>;
   private readonly timeoutMs: number;
 
-  constructor({ baseUrl, apiKey, timeoutMs = 30_000 }: RaidzeroMediaOptions) {
+  constructor({ baseUrl, apiKey, timeoutMs = 30_000 }: IceLabMediaOptions) {
     // strip trailing slash so every path concat is predictable
     this.baseUrl = resolveBaseUrl(baseUrl).replace(/\/$/, "");
     this.headers = {
@@ -123,7 +123,7 @@ export class RaidzeroMedia {
 
   /**
    * executes a fetch and unwraps the JSON body.
-   * throws RaidzeroMediaError on any non-2xx status.
+   * throws IceLabMediaError on any non-2xx status.
    *
    * returns `null` for 204 No Content responses.
    */
@@ -162,7 +162,7 @@ export class RaidzeroMedia {
       res = await fetch(url, init);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
-        throw new RaidzeroMediaRequestTimeoutError(this.timeoutMs);
+        throw new IceLabMediaRequestTimeoutError(this.timeoutMs);
       }
       throw err;
     } finally {
@@ -180,7 +180,7 @@ export class RaidzeroMedia {
       json = await res.json();
     } catch {
       // non-JSON body on an error status
-      throw new RaidzeroMediaError(
+      throw new IceLabMediaError(
         "provider_unavailable",
         `unexpected non-JSON response from server (HTTP ${res.status})`,
         res.status,
@@ -189,7 +189,7 @@ export class RaidzeroMedia {
 
     if (!res.ok) {
       const errBody = json as ApiErrorBody;
-      throw new RaidzeroMediaError(
+      throw new IceLabMediaError(
         errBody?.error?.code ?? "provider_unavailable",
         errBody?.error?.message ?? `request failed with status ${res.status}`,
         res.status,
@@ -381,7 +381,7 @@ export class RaidzeroMedia {
    * polls `getTask` at a fixed interval until the task reaches
    * `"ready"` or `"failed"`, then returns the final Task object.
    *
-   * throws `RaidzeroMediaPollTimeoutError` if `timeoutMs` is exceeded
+   * throws `IceLabMediaPollTimeoutError` if `timeoutMs` is exceeded
    * before a terminal state is reached.
    *
    * @example
@@ -406,7 +406,7 @@ export class RaidzeroMedia {
       }
 
       if (Date.now() + intervalMs > deadline) {
-        throw new RaidzeroMediaPollTimeoutError(taskId, timeoutMs);
+        throw new IceLabMediaPollTimeoutError(taskId, timeoutMs);
       }
 
       await sleep(intervalMs);
@@ -558,7 +558,7 @@ export class RaidzeroMedia {
       } catch (error) {
         consecutiveFailures += 1;
         const retryable =
-          !(error instanceof RaidzeroMediaError) ||
+          !(error instanceof IceLabMediaError) ||
           error.status === 429 ||
           error.status >= 500;
         if (!retryable || consecutiveFailures >= 3) {

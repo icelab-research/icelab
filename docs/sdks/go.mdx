@@ -6,17 +6,17 @@ description: "Go SDK reference for our media API: idiomatic Go with context.Cont
 ## Install
 
 ```sh
-go get github.com/icelab-research/icelab/go@v0.3.0
+go get github.com/icelab-research/icelab/go@v0.4.0
 ```
 
 ## Create a client
 
 ```go
-import "github.com/icelab-research/icelab/go/icelab"
+import "github.com/icelab-research/icelab/go"
 
 client := icelab.New(
     "https://api.raidzero.icu",
-    os.Getenv("RAIDZERO_API_KEY"),
+    os.Getenv("ICELAB_API_KEY"),
 )
 ```
 

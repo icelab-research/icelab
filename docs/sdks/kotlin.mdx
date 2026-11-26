@@ -12,7 +12,7 @@ Use this SDK in Kotlin services where cancellation should follow coroutine scope
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("sh.icelab:icelab-media-kotlin:0.3.0")
+    implementation("sh.icelab:icelab-media-kotlin:0.4.0")
 }
 ```
 
@@ -22,7 +22,7 @@ dependencies {
 import sh.icelab.media.IceLabMediaClient
 
 val client = IceLabMediaClient(
-    apiKey = System.getenv("RAIDZERO_API_KEY"),
+    apiKey = System.getenv("ICELAB_API_KEY"),
     baseUrl = "https://api.raidzero.icu"
 )
 ```

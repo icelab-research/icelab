@@ -1,10 +1,10 @@
 ---
 title: "SDK TypeScript"
-description: "Référence du SDK TypeScript @icelab/media : créez un client, ingérez des ressources, interrogez les tâches et recherchez vidéo, audio et transcriptions."
+description: "Référence du SDK TypeScript @ice-lab/media : créez un client, ingérez des ressources, interrogez les tâches et recherchez vidéo, audio et transcriptions."
 icon: "code"
 ---
 
-Le SDK `@icelab/media` enveloppe l'API raidzero media pour les applications TypeScript.
+Le SDK `@ice-lab/media` enveloppe l'API Ice Lab media pour les applications TypeScript.
 Utilisez-le pour soumettre des actifs médias, attendre l'indexation et rechercher à travers les surfaces vidéo, audio
 et transcription avec vos propres identifiants d'actifs orientés client.
 
@@ -24,7 +24,7 @@ et transcription avec vos propres identifiants d'actifs orientés client.
   Le SDK n'expose que les termes raidzero. Le mappage spécifique au fournisseur a lieu dans le backend.
 </Note>
 
-<Card title="Nouveau sur raidzero media ?" icon="sparkles" href="/fr/introduction">
+<Card title="Nouveau sur Ice Lab media ?" icon="sparkles" href="/fr/introduction">
   Commencez par la vue d'ensemble du produit avant d'utiliser la référence du SDK.
 </Card>
 
@@ -32,33 +32,33 @@ et transcription avec vos propres identifiants d'actifs orientés client.
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @icelab/media@latest
+pnpm add @ice-lab/media@latest
 ```
 
 ```sh npm
-npm install @icelab/media@latest
+npm install @ice-lab/media@latest
 ```
 
 ```sh bun
-bun install @icelab/media@latest
+bun install @ice-lab/media@latest
 ```
 </CodeGroup>
 
 ## Créer un client
 
 ```ts
-import { IceLabMedia } from "@icelab/media";
+import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
-  apiKey: process.env.RAIDZERO_API_KEY!,
+  apiKey: process.env.ICELAB_API_KEY!,
   timeoutMs: 30_000,
 });
 ```
 
 | Option | Requis | Description |
 | --- | ---: | --- |
-| `baseUrl` | Oui | URL de base pour l'API raidzero media. |
+| `baseUrl` | Oui | URL de base pour l'API Ice Lab media. |
 | `apiKey` | Oui | Votre clé `sk_live_...`, envoyée comme en-tête `Authorization: Bearer`. |
 | `timeoutMs` | Non | Délai d'expiration par requête en millisecondes. Par défaut `30_000`. |
 
@@ -389,7 +389,7 @@ type Asset = {
 Chaque réponse API non-2xx déclenche `IceLabMediaError`.
 
 ```ts
-import { IceLabMediaError } from "@icelab/media";
+import { IceLabMediaError } from "@ice-lab/media";
 
 try {
   await client.search({
