@@ -1,16 +1,16 @@
 import type { FastifyInstance } from "fastify";
-import type { SearchMatchType } from "@raidzero/media";
-import { RaidzeroMedia } from "@raidzero/media";
+import type { SearchMatchType } from "@icelab/media";
+import { IceLabMedia } from "@icelab/media";
 import { config } from "../config.js";
 
 /**
  * Registers HTTP routes for media search and asset listing on the given Fastify instance.
  *
- * - POST /search: accepts a search payload (requires `query`, optional `types`, `asset_ids`, `threshold`) and forwards it to the RaidzeroMedia search API, returning the API response.
- * - GET /assets: accepts optional `page` and `limit` query parameters and returns the RaidzeroMedia assets list.
+ * - POST /search: accepts a search payload (requires `query`, optional `types`, `asset_ids`, `threshold`) and forwards it to the IceLabMedia search API, returning the API response.
+ * - GET /assets: accepts optional `page` and `limit` query parameters and returns the IceLabMedia assets list.
  */
 export async function searchRoutes(app: FastifyInstance) {
-  const client = new RaidzeroMedia({
+  const client = new IceLabMedia({
     baseUrl: config.sfVoice.baseUrl,
     apiKey: config.sfVoice.apiKey,
   });

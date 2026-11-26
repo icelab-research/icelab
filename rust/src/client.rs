@@ -31,7 +31,7 @@ fn is_retryable_alert_error(error: &RaidzeroMediaError) -> bool {
 /// async client for the raidzero media API.
 ///
 /// ```no_run
-/// # use raidzero_media::RaidzeroMedia;
+/// # use icelab_media::RaidzeroMedia;
 /// let client = RaidzeroMedia::new("https://api.raidzero.icu", "your-api-key");
 /// ```
 #[derive(Clone, Debug)]
@@ -49,7 +49,7 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```
-    /// use raidzero_media::RaidzeroMedia;
+    /// use icelab_media::RaidzeroMedia;
     ///
     /// let client = RaidzeroMedia::new("https://api.example.com", "my-secret-key");
     /// ```
@@ -119,7 +119,7 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```no_run
-    /// use raidzero_media::{RaidzeroMedia, types::IngestRequest};
+    /// use icelab_media::{RaidzeroMedia, types::IngestRequest};
     ///
     /// #[tokio::main]
     /// async fn main() {
@@ -154,7 +154,7 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```no_run
-    /// use raidzero_media::RaidzeroMedia;
+    /// use icelab_media::RaidzeroMedia;
     ///
     /// # async fn run() -> Result<(), Box<dyn std::error::Error>> {
     /// let client = RaidzeroMedia::new("https://api.example.com", "my-api-key");
@@ -187,7 +187,7 @@ impl RaidzeroMedia {
     ///
     /// ```no_run
     /// use std::time::Duration;
-    /// use raidzero_media::RaidzeroMedia;
+    /// use icelab_media::RaidzeroMedia;
     ///
     /// # async fn doc_example() -> Result<(), Box<dyn std::error::Error>> {
     /// let client = RaidzeroMedia::new("https://api.example.com", "api-key");
@@ -228,7 +228,7 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```no_run
-    /// use raidzero_media::client::RaidzeroMedia;
+    /// use icelab_media::client::RaidzeroMedia;
     ///
     /// // Create the client (example credentials)
     /// let client = RaidzeroMedia::new("https://api.example.com", "api-key");
@@ -264,7 +264,7 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```no_run
-    /// # use raidzero_media::RaidzeroMedia;
+    /// # use icelab_media::RaidzeroMedia;
     /// #[tokio::main]
     /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ///     let client = RaidzeroMedia::new("https://api.example.com", "my-api-key");
@@ -298,7 +298,7 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```no_run
-    /// use raidzero_media::{RaidzeroMedia, RaidzeroMediaError};
+    /// use icelab_media::{RaidzeroMedia, RaidzeroMediaError};
     ///
     /// # async fn run() -> Result<(), RaidzeroMediaError> {
     /// let client = RaidzeroMedia::new("https://api.example.com", "api-key");
@@ -333,7 +333,7 @@ impl RaidzeroMedia {
     /// # Examples
     ///
     /// ```no_run
-    /// use raidzero_media::{RaidzeroMedia, types::SearchRequest};
+    /// use icelab_media::{RaidzeroMedia, types::SearchRequest};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let client = RaidzeroMedia::new("https://api.example.com", "API_KEY");

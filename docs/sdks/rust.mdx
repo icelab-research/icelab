@@ -1,9 +1,9 @@
 ---
 title: "Rust"
-description: "raidzero_media Rust SDK reference: async client built on reqwest and tokio with a builder pattern for ingesting assets and searching media."
+description: "icelab_media Rust SDK reference: async client built on reqwest and tokio with a builder pattern for ingesting assets and searching media."
 ---
 
-`raidzero_media` — async, built on `reqwest`. Requires `tokio`.
+`icelab_media` — async, built on `reqwest`. Requires `tokio`.
 
 Use this SDK inside Tokio services or jobs where ingest and polling should be part of the same async runtime.
 
@@ -13,16 +13,16 @@ Add to `Cargo.toml`:
 
 ```toml
 [dependencies]
-raidzero_media = "0.2.1"
+icelab_media = "0.3.0"
 tokio = { version = "1", features = ["full"] }
 ```
 
 ## Create a client
 
 ```rust
-use raidzero_media::RaidzeroMedia;
+use icelab_media::IceLabMedia;
 
-let client = RaidzeroMedia::new(
+let client = IceLabMedia::new(
     "https://api.raidzero.icu",
     std::env::var("RAIDZERO_API_KEY").unwrap(),
 )?;
@@ -31,7 +31,7 @@ let client = RaidzeroMedia::new(
 ## Ingest
 
 ```rust
-use raidzero_media::types::{IngestRequest, MediaType};
+use icelab_media::types::{IngestRequest, MediaType};
 
 let mut request = IngestRequest::from_url_with_asset_id(
     "call_001",
@@ -46,7 +46,7 @@ let task_id = resp.task_id;
 S3:
 
 ```rust
-use raidzero_media::types::{IngestRequest, MediaType};
+use icelab_media::types::{IngestRequest, MediaType};
 
 let mut request = IngestRequest::from_s3_with_asset_id(
     "call_001",
@@ -59,7 +59,7 @@ let resp = client.ingest(&request).await?;
 ## Poll until ready
 
 ```rust
-use raidzero_media::types::TaskStatus;
+use icelab_media::types::TaskStatus;
 use std::time::Duration;
 
 let task = client.poll_task(
@@ -80,7 +80,7 @@ Pass the polling interval and total timeout as `Duration` values.
 ## Search
 
 ```rust
-use raidzero_media::types::SearchRequest;
+use icelab_media::types::SearchRequest;
 
 let mut request = SearchRequest::new("customer asks about pricing")
     .threshold(0.7)
@@ -109,17 +109,17 @@ client.delete_asset("call_001").await?;
 ## Errors
 
 ```rust
-use raidzero_media::RaidzeroMediaError;
+use icelab_media::IceLabMediaError;
 
 match client.search(req).await {
     Ok(resp) => { /* use resp */ }
-    Err(RaidzeroMediaError::Api { code, message, status }) => {
+    Err(IceLabMediaError::Api { code, message, status }) => {
         eprintln!("api error {status} [{code}]: {message}");
     }
-    Err(RaidzeroMediaError::Http(e)) => {
+    Err(IceLabMediaError::Http(e)) => {
         eprintln!("transport error: {e}");
     }
-    Err(RaidzeroMediaError::PollTimeout { task_id }) => {
+    Err(IceLabMediaError::PollTimeout { task_id }) => {
         eprintln!("timed out polling {task_id}");
     }
 }

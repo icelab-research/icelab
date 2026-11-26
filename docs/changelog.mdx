@@ -1,7 +1,33 @@
 ---
 title: "Changelog"
-description: "Product updates and changes to Raidzero."
+description: "Product updates and changes to Ice Lab."
 ---
+
+<Update label="November 26, 2026">
+
+## Ice Lab SDK 0.3.0
+
+The ingest and search SDKs use Ice Lab package names:
+
+- TypeScript — `@icelab/media`
+- Python — `icelab-media`, imported as `icelab`
+- Rust — `icelab_media`
+- Elixir — `:icelab`, with the `IceLabMedia` module
+- Java — `sh.icelab:icelab-media-java`
+- Kotlin — `sh.icelab:icelab-media-kotlin`
+- Go — `github.com/icelab-research/icelab/go/icelab`
+- C++ — `icelab::icelab`, with `<icelab/icelab.hpp>`
+
+Legacy client names remain supported. Python ships both import packages;
+TypeScript and Rust support dependency aliases for existing import paths.
+Java retains shared legacy model types, Kotlin provides source aliases, and
+Elixir retains the existing client and error structs. Go and C++ retain the
+original entry points. See each SDK guide for migration and installation.
+Registry availability depends on the corresponding release workflow succeeding.
+
+The API endpoint and `RAIDZERO_API_KEY` configuration are unchanged.
+
+</Update>
 
 <Update label="November 24, 2026">
 

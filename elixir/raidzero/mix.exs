@@ -1,25 +1,25 @@
-defmodule RaidzeroMedia.MixProject do
+defmodule IceLabMedia.MixProject do
   use Mix.Project
 
-  @version "0.2.1"
+  @version "0.3.0"
   @source_url "https://github.com/icelab-research/icelab"
 
   @doc """
-  Defines the Mix project configuration for the `:raidzero` application.
+  Defines the Mix project configuration for the `:icelab` application.
 
   Returns a keyword list used by Mix containing project metadata and build configuration such as the application name, version, Elixir requirement, start mode, dependencies, package metadata, package description, and documentation settings.
   """
   @spec project() :: keyword()
   def project do
     [
-      app: :raidzero,
+      app: :icelab,
       version: @version,
       elixir: "~> 1.14",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       package: package(),
       description:
-        "Elixir SDK for the raidzero media API — ingest, query, and search audio/video.",
+        "Elixir SDK for the Ice Lab media API — ingest, query, and search audio/video.",
       docs: docs()
     ]
   end
@@ -46,18 +46,18 @@ defmodule RaidzeroMedia.MixProject do
 
   defp package do
     [
-      name: "raidzero",
+      name: "icelab",
       licenses: ["MIT"],
       links: %{
         "GitHub" => @source_url
       },
-      maintainers: ["raidzero"]
+      maintainers: ["Ice Lab"]
     ]
   end
 
   defp docs do
     [
-      main: "RaidzeroMedia",
+      main: "IceLabMedia",
       source_url: @source_url,
       extras: ["README.md"]
     ]

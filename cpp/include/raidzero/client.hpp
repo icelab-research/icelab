@@ -612,4 +612,6 @@ private:
     }
 };
 
+using IceLabMedia = RaidzeroMedia;
+
 } // namespace raidzero

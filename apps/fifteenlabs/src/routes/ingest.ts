@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 import { config } from "../config.js";
 
 /**
@@ -12,7 +12,7 @@ import { config } from "../config.js";
  * @param app - Fastify instance to register the routes on
  */
 export async function ingestRoutes(app: FastifyInstance) {
-  const client = new RaidzeroMedia({
+  const client = new IceLabMedia({
     baseUrl: config.sfVoice.baseUrl,
     apiKey: config.sfVoice.apiKey,
   });

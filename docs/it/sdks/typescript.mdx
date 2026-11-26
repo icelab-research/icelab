@@ -1,10 +1,10 @@
 ---
 title: "SDK TypeScript"
-description: "Riferimento per l'SDK TypeScript @raidzero/media: crea un client, ingerisci asset, esegui il polling dei task e cerca tra video, audio e trascrizioni."
+description: "Riferimento per l'SDK TypeScript @icelab/media: crea un client, ingerisci asset, esegui il polling dei task e cerca tra video, audio e trascrizioni."
 icon: "code"
 ---
 
-L'SDK `@raidzero/media` incapsula l'API raidzero media per le applicazioni TypeScript.
+L'SDK `@icelab/media` incapsula l'API raidzero media per le applicazioni TypeScript.
 Usalo per inviare asset multimediali, attendere l'indicizzazione e cercare tra le superfici video, audio
 e trascrizione con i tuoi ID di asset rivolti ai clienti.
 
@@ -32,24 +32,24 @@ e trascrizione con i tuoi ID di asset rivolti ai clienti.
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @raidzero/media@latest
+pnpm add @icelab/media@latest
 ```
 
 ```sh npm
-npm install @raidzero/media@latest
+npm install @icelab/media@latest
 ```
 
 ```sh bun
-bun install @raidzero/media@latest
+bun install @icelab/media@latest
 ```
 </CodeGroup>
 
 ## Crea un client
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
   timeoutMs: 30_000,
@@ -386,10 +386,10 @@ type Asset = {
 
 ## Errori
 
-Ogni risposta API non 2xx genera `RaidzeroMediaError`.
+Ogni risposta API non 2xx genera `IceLabMediaError`.
 
 ```ts
-import { RaidzeroMediaError } from "@raidzero/media";
+import { IceLabMediaError } from "@icelab/media";
 
 try {
   await client.search({
@@ -397,7 +397,7 @@ try {
     asset_class: "customer_acme",
   });
 } catch (error) {
-  if (error instanceof RaidzeroMediaError) {
+  if (error instanceof IceLabMediaError) {
     console.error(error.code);
     console.error(error.status);
     console.error(error.message);
@@ -406,8 +406,8 @@ try {
 }
 ```
 
-`RaidzeroMediaRequestTimeoutError` viene generato quando una singola richiesta HTTP supera
+`IceLabMediaRequestTimeoutError` viene generato quando una singola richiesta HTTP supera
 il timeout del client.
 
-`RaidzeroMediaPollTimeoutError` viene generato quando `pollTask` supera il proprio timeout di polling
+`IceLabMediaPollTimeoutError` viene generato quando `pollTask` supera il proprio timeout di polling
 prima che il task raggiunga `"ready"` o `"failed"`.

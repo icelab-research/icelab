@@ -1,5 +1,5 @@
 """
-Conan 2 recipe for raidzero — header-only C++17 helper for the raidzero media API.
+Conan 2 recipe for icelab — header-only C++17 helper for the Ice Lab media API.
 
 This is provided for convenience if you already use Conan. It is not published
 to any remote registry. Use it locally or via CMake FetchContent instead.
@@ -16,13 +16,13 @@ from conan.tools.files import copy
 import os
 
 
-class RaidzeroMediaConan(ConanFile):
-    name        = "raidzero"
-    version     = "0.2.1"
+class IceLabMediaConan(ConanFile):
+    name        = "icelab"
+    version     = "0.3.0"
     license     = "MIT"
-    description = "Header-only C++17 helper for the raidzero media API"
+    description = "Header-only C++17 helper for the Ice Lab media API"
     url         = "https://github.com/icelab-research/icelab"
-    homepage    = "https://raidzero.icu"
+    homepage    = "https://icelab.sh"
     topics      = ("media", "video", "audio", "http", "header-only")
 
     # header-only: no compiler/os/arch settings needed
@@ -65,13 +65,13 @@ class RaidzeroMediaConan(ConanFile):
         Configure package metadata for consumers of this header-only library.
         
         Clears runtime and library directories so there are no binaries or linkable libraries, and sets the CMake integration properties:
-        - `cmake_file_name` to "raidzero"
-        - `cmake_target_name` to "raidzero::raidzero"
+        - `cmake_file_name` to "icelab"
+        - `cmake_target_name` to "icelab::icelab"
         """
         self.cpp_info.bindirs  = []
         self.cpp_info.libdirs  = []
-        self.cpp_info.set_property("cmake_file_name",   "raidzero")
-        self.cpp_info.set_property("cmake_target_name", "raidzero::raidzero")
+        self.cpp_info.set_property("cmake_file_name",   "icelab")
+        self.cpp_info.set_property("cmake_target_name", "icelab::icelab")
 
     def package_id(self):
         # header-only packages are abi-independent

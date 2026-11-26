@@ -1,9 +1,9 @@
 package icu.raidzero.demo.routes
 
-import icu.raidzero.media.MediaType
-import icu.raidzero.media.RaidzeroMediaClient
-import icu.raidzero.media.RaidzeroMediaException
-import icu.raidzero.media.IngestRequest
+import sh.icelab.media.MediaType
+import sh.icelab.media.IceLabMediaClient
+import sh.icelab.media.IceLabMediaException
+import sh.icelab.media.IngestRequest
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
@@ -19,12 +19,12 @@ data class IngestBody(val url: String, val media_type: String? = null)
  * POST /ingest accepts a JSON body with `url` and an optional `media_type` (`"video"` or `"audio"`), submits an ingestion request, and responds with HTTP 202 and the client's response.
  * GET /task/{id} returns the task status for the specified `id`.
  *
- * Both routes translate RaidzeroMediaException into an HTTP response using the exception's status and a JSON body of the form:
+ * Both routes translate IceLabMediaException into an HTTP response using the exception's status and a JSON body of the form:
  * `{ "error": { "code": <code>, "message": <message> } }`.
  *
  * @param client Client used to perform ingestion and task retrieval operations.
  */
-fun Route.ingestRoutes(client: RaidzeroMediaClient) {
+fun Route.ingestRoutes(client: IceLabMediaClient) {
     // POST /ingest — submit a URL for ingestion
     post("/ingest") {
         val body = call.receive<IngestBody>()
@@ -44,7 +44,7 @@ fun Route.ingestRoutes(client: RaidzeroMediaClient) {
             )
             val resp = client.ingest(req)
             call.respond(HttpStatusCode.Accepted, resp)
-        } catch (e: RaidzeroMediaException) {
+        } catch (e: IceLabMediaException) {
             call.respond(HttpStatusCode.fromValue(e.status), mapOf("error" to mapOf("code" to e.code, "message" to e.message)))
         }
     }
@@ -56,7 +56,7 @@ fun Route.ingestRoutes(client: RaidzeroMediaClient) {
         try {
             val task = client.getTask(id)
             call.respond(task)
-        } catch (e: RaidzeroMediaException) {
+        } catch (e: IceLabMediaException) {
             call.respond(HttpStatusCode.fromValue(e.status), mapOf("error" to mapOf("code" to e.code, "message" to e.message)))
         }
     }

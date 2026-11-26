@@ -1,13 +1,13 @@
 """
 full ingest → poll → search flow shown twice:
-  run_sync_demo   — uses RaidzeroMedia (blocking)
-  run_async_demo  — uses AsyncRaidzeroMedia (awaitable)
+  run_sync_demo   — uses IceLabMedia (blocking)
+  run_async_demo  — uses AsyncIceLabMedia (awaitable)
 """
 
 import asyncio
 import time
 
-from raidzero import RaidzeroMedia, AsyncRaidzeroMedia
+from icelab import IceLabMedia, AsyncIceLabMedia
 
 from .config import config
 
@@ -36,7 +36,7 @@ def run_sync_demo(url: str, query: str) -> None:
         url (str): Public URL of the media asset to ingest.
         query (str): Text query to search for in the processed asset.
     """
-    client = RaidzeroMedia(api_key=config.api_key, base_url=config.base_url)
+    client = IceLabMedia(api_key=config.api_key, base_url=config.base_url)
 
     print(f"  ingesting {url}")
     resp = client.ingest(source="url", url=url)
@@ -72,7 +72,7 @@ async def run_async_demo(url: str, query: str) -> None:
         url (str): Source URL of the media to ingest.
         query (str): Search query to run against the processed asset.
     """
-    async with AsyncRaidzeroMedia(api_key=config.api_key, base_url=config.base_url) as client:
+    async with AsyncIceLabMedia(api_key=config.api_key, base_url=config.base_url) as client:
         print(f"  ingesting {url}")
         resp = await client.ingest(source="url", url=url)
         print(f"  ✓ asset_id={resp.asset_id}  task_id={resp.task_id}")

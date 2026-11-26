@@ -24,7 +24,7 @@ The first time you sign in to an org that has no tokens and no ingested media, t
     Click **Create token**. A token labeled `default` is minted and revealed in the modal.
   </Step>
   <Step title="Install the SDK">
-    Copy the `pnpm add @raidzero/media` snippet and run it in your project.
+    Copy the `pnpm add @icelab/media` snippet and run it in your project.
   </Step>
   <Step title="Ingest your first call">
     Copy the starter snippet, paste your token into `RAIDZERO_TOKEN`, and run it.
@@ -62,9 +62,9 @@ Tokens with a past expiration date are marked **Expired** and stop authenticatin
 Set the token as an environment variable and pass it to the SDK client. Never commit tokens to source control.
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
 });

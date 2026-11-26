@@ -1,6 +1,6 @@
-# raidzero C++ example
+# Ice Lab C++ SDK
 
-Single-header C++17 helper for calling the raidzero media API. Not a published
+Single-header C++17 helper for calling the Ice Lab media API. Not a published
 package — copy it into your project or pull it in via CMake FetchContent.
 
 Depends on `nlohmann_json` and `cpr`.
@@ -10,24 +10,29 @@ Depends on `nlohmann_json` and `cpr`.
 ```cmake
 include(FetchContent)
 FetchContent_Declare(
-  raidzero
+  icelab
   GIT_REPOSITORY https://github.com/icelab-research/icelab
   GIT_TAG        main
   SOURCE_SUBDIR  cpp
 )
-FetchContent_MakeAvailable(raidzero)
+FetchContent_MakeAvailable(icelab)
 
-target_link_libraries(your_target PRIVATE raidzero::raidzero)
+target_link_libraries(your_target PRIVATE icelab::icelab)
 ```
 
-Or copy `include/raidzero/` directly into your project and link against CPR and
+Or copy `include/icelab/` and `include/raidzero/` directly into your project and link against CPR and
 nlohmann/json yourself.
 
 ## Local build
 
 ```sh
-cmake -S . -B build -DRAIDZERO_FETCH_DEPS=ON -DRAIDZERO_INSTALL=OFF
+cmake -S . -B build -DICELAB_FETCH_DEPS=ON -DICELAB_INSTALL=OFF
 cmake --build build
+
+# verify canonical and compatibility imports
+cmake -S . -B build -DICELAB_TESTS=ON -DICELAB_INSTALL=OFF
+cmake --build build
+ctest --test-dir build --output-on-failure
 ```
 
 ## Usage
@@ -35,12 +40,12 @@ cmake --build build
 ```cpp
 #include <cstdlib>
 #include <iostream>
-#include <raidzero/raidzero.hpp>
+#include <icelab/icelab.hpp>
 
 int main() {
-    raidzero::RaidzeroMedia client(std::getenv("RAIDZERO_API_KEY"));
+    icelab::IceLabMedia client(std::getenv("RAIDZERO_API_KEY"));
 
-    raidzero::IngestRequest req;
+    icelab::IngestRequest req;
     req.url = "https://example.com/call.mp3";
     req.media_kind = "audio";
 
@@ -53,7 +58,7 @@ int main() {
     auto task = client.poll_task(ingest.value.task_id).get();
     if (!task.ok) { return 1; }
 
-    raidzero::SearchRequest search_req;
+    icelab::SearchRequest search_req;
     search_req.query = "customer asks about pricing";
 
     auto search = client.search(search_req).get();
@@ -83,3 +88,13 @@ Inspect the returned `Result<Empty>` for polling, callback, or cleanup failures.
 ## Example app
 
 [`../apps/chips`](../apps/chips) — CMake CLI demo using this helper.
+
+## Compatibility
+
+Existing `<raidzero/raidzero.hpp>` includes, `raidzero` namespace types,
+`RaidzeroMedia` client names, `raidzero::raidzero` CMake targets, and
+`find_package(raidzero CONFIG REQUIRED)` calls remain supported. The new
+`icelab` namespace and client names are aliases for those same types.
+Installed consumers can use `find_package(icelab CONFIG REQUIRED)` and link
+`icelab::icelab`. Existing `RAIDZERO_*` CMake flags remain defaults for the
+corresponding `ICELAB_*` options.

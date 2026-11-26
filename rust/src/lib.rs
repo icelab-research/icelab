@@ -1,16 +1,16 @@
-//! # raidzero-media
+//! # icelab-media
 //!
-//! async Rust client for the raidzero media API.
+//! async rust client for the ice lab media API.
 //!
 //! ## quick start
 //!
 //! ```no_run
-//! use raidzero_media::{RaidzeroMedia, types::IngestRequest};
+//! use icelab_media::{IceLabMedia, types::IngestRequest};
 //! use std::time::Duration;
 //!
 //! #[tokio::main]
 //! async fn main() -> Result<(), Box<dyn std::error::Error>> {
-//!     let client = RaidzeroMedia::new("https://api.raidzero.icu", "your-api-key");
+//!     let client = IceLabMedia::new("https://api.raidzero.icu", "your-api-key");
 //!
 //!     let ingest = client
 //!         .ingest(&IngestRequest::from_url_with_asset_id("video-1", "https://example.com/video.mp4"))
@@ -32,3 +32,8 @@ pub mod types;
 // flatten the most-used items to the crate root for ergonomic imports
 pub use client::RaidzeroMedia;
 pub use error::RaidzeroMediaError;
+
+/// ice lab client; compatible with the original client type.
+pub use client::RaidzeroMedia as IceLabMedia;
+/// ice lab error; compatible with the original error type.
+pub use error::RaidzeroMediaError as IceLabMediaError;

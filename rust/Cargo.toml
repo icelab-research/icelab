@@ -1,8 +1,8 @@
 [package]
-name = "raidzero_media"
-version = "0.2.1"
+name = "icelab_media"
+version = "0.3.0"
 edition = "2021"
-description = "Async Rust client for the Raidzero API"
+description = "Async Rust client for the Ice Lab media API"
 license = "MIT"
 repository = "https://github.com/icelab-research/icelab"
 keywords = ["media", "video", "audio", "api", "client"]

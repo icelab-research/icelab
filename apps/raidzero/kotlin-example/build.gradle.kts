@@ -17,7 +17,7 @@ application {
 
 dependencies {
     // local sdk jar — run `gradle jar` from ../../../kotlin first
-    implementation(files("../../../kotlin/build/libs/raidzero-media-0.2.1.jar"))
+    implementation(files("../../../kotlin/build/libs/icelab-media-0.3.0.jar"))
 
     // ktor server (embedded netty) + json
     implementation("io.ktor:ktor-server-core:3.0.0")

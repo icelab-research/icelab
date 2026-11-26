@@ -1,13 +1,13 @@
-# raidzero-media-go
+# Ice Lab Go SDK
 
-Go SDK for the raidzero media API.
+Go SDK for the Ice Lab media API.
 
-Version: `v0.2.1`
+Version: `v0.3.0`
 
 ## Installation
 
 ```sh
-go get github.com/icelab-research/icelab/go@v0.2.1
+go get github.com/icelab-research/icelab/go@v0.3.0
 ```
 
 For local development in this repo:
@@ -27,19 +27,19 @@ import (
  "fmt"
  "os"
 
- raidzero "github.com/icelab-research/icelab/go"
+ "github.com/icelab-research/icelab/go/icelab"
 )
 
 func main() {
  ctx := context.Background()
- client := raidzero.New("https://api.raidzero.icu", os.Getenv("RAIDZERO_API_KEY"))
+ client := icelab.New("https://api.raidzero.icu", os.Getenv("RAIDZERO_API_KEY"))
 
- ingest, err := client.Ingest(ctx, raidzero.IngestRequest{
+ ingest, err := client.Ingest(ctx, icelab.IngestRequest{
   Source:    "url",
   AssetID:   "recording-1",
   URL:       "https://example.com/recording.mp4",
   MediaKind: "video",
-  Metadata:  map[string]any{"title": "product demo"},
+  Metadata:  map[string]string{"title": "product demo"},
  })
  if err != nil {
   panic(err)
@@ -47,14 +47,14 @@ func main() {
 
  task, err := client.PollTask(ctx, ingest.TaskID, 1500, 120000)
  if err != nil {
-  var apiErr *raidzero.Error
+  var apiErr *icelab.Error
   if errors.As(err, &apiErr) {
    fmt.Println(apiErr.Code, apiErr.Status, apiErr.Message)
   }
   panic(err)
  }
 
- results, err := client.Search(ctx, raidzero.SearchRequest{
+ results, err := client.Search(ctx, icelab.SearchRequest{
   Query:     "product launch",
   AssetIDs:  []string{task.AssetID},
   Types:     []string{"conversation"},
@@ -93,3 +93,10 @@ temporary monitor, and returns polling, callback, or cleanup failures.
 
 - [`../apps/livecart`](../apps/livecart) - CLI demo for ingest, poll, search,
   listing, and cleanup.
+
+## Compatibility
+
+The original `github.com/icelab-research/icelab/go` import keeps its `raidzero`
+package name so existing source continues to compile. The canonical `icelab`
+package re-exports the same client and request types; values can pass between
+both imports without conversion. The module path is unchanged.
