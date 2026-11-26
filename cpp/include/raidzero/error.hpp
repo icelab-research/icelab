@@ -51,4 +51,9 @@ public:
         : RaidzeroMediaException(RaidzeroMediaError{std::move(code), std::move(message), status_code}) {}
 };
 
+using IceLabMediaError = RaidzeroMediaError;
+using IceLabMediaException = RaidzeroMediaException;
+
 } // namespace raidzero
+
+namespace icelab = raidzero;

@@ -5,14 +5,15 @@ plugins {
     `maven-publish`
 }
 
-group = "icu.raidzero"
-version = "0.2.1"
+group = "sh.icelab"
+version = "0.3.0"
 
 repositories {
     mavenCentral()
 }
 
 dependencies {
+    testImplementation(kotlin("test-junit"))
     implementation("io.ktor:ktor-client-core:3.0.0")
     implementation("io.ktor:ktor-client-cio:3.0.0")
     implementation("io.ktor:ktor-client-content-negotiation:3.0.0")
@@ -33,12 +34,12 @@ java {
 publishing {
     publications {
         create<MavenPublication>("maven") {
-            artifactId = "raidzero-media-kotlin"
+            artifactId = "icelab-media-kotlin"
             from(components["java"])
 
             pom {
-                name.set("raidzero-media-kotlin")
-                description.set("Kotlin SDK for the raidzero media API")
+                name.set("icelab-media-kotlin")
+                description.set("Kotlin SDK for the Ice Lab media API")
                 url.set("https://github.com/icelab-research/icelab")
                 licenses {
                     license {
@@ -48,8 +49,8 @@ publishing {
                 }
                 developers {
                     developer {
-                        id.set("raidzero")
-                        name.set("raidzero")
+                        id.set("icelab")
+                        name.set("Ice Lab")
                     }
                 }
                 scm {

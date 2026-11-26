@@ -45,7 +45,10 @@ public class RaidzeroMediaClient {
      *
      * @param builder builder containing configuration values (baseUrl and apiKey)
      */
-    private RaidzeroMediaClient(Builder builder) {
+    protected RaidzeroMediaClient(Builder builder) {
+        if (builder.apiKey == null || builder.apiKey.isBlank()) {
+            throw new IllegalStateException("apiKey must be set");
+        }
         this.baseUrl = builder.baseUrl.replaceAll("/+$", "");
         this.apiKey  = builder.apiKey;
         this.http    = HttpClient.newBuilder()
@@ -613,9 +616,6 @@ public Builder baseUrl(String baseUrl) { this.baseUrl = baseUrl; return this; }
          * @throws IllegalStateException if the required `apiKey` is null or blank
          */
         public RaidzeroMediaClient build() {
-            if (apiKey == null || apiKey.isBlank()) {
-                throw new IllegalStateException("apiKey must be set");
-            }
             return new RaidzeroMediaClient(this);
         }
     }

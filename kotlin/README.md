@@ -1,8 +1,8 @@
-# raidzero-media-kotlin
+# icelab-media-kotlin
 
-Kotlin/JVM SDK for the raidzero media API.
+Kotlin/JVM SDK for the Ice Lab media API.
 
-Version: `0.2.1`
+Version: `0.3.0`
 
 ## Installation
 
@@ -10,7 +10,7 @@ Gradle:
 
 ```kotlin
 dependencies {
-    implementation("icu.raidzero:raidzero-media-kotlin:0.2.1")
+    implementation("sh.icelab:icelab-media-kotlin:0.3.0")
 }
 ```
 
@@ -23,20 +23,20 @@ gradle jar
 The local jar is written to:
 
 ```txt
-build/libs/raidzero-media-0.2.1.jar
+build/libs/icelab-media-0.3.0.jar
 ```
 
 ## Usage
 
 ```kotlin
-import icu.raidzero.media.IngestRequest
-import icu.raidzero.media.MediaType
-import icu.raidzero.media.SearchMatchType
-import icu.raidzero.media.SearchRequest
-import icu.raidzero.media.RaidzeroMediaClient
+import sh.icelab.media.IngestRequest
+import sh.icelab.media.MediaType
+import sh.icelab.media.SearchMatchType
+import sh.icelab.media.SearchRequest
+import sh.icelab.media.IceLabMediaClient
 
 suspend fun main() {
-    val client = RaidzeroMediaClient(
+    val client = IceLabMediaClient(
         apiKey = System.getenv("RAIDZERO_API_KEY"),
         baseUrl = "https://api.raidzero.icu",
     )
@@ -91,3 +91,9 @@ temporary monitor, and throws any terminal polling or cleanup failure.
 
 - [`../apps/raidzero/kotlin-example`](../apps/raidzero/kotlin-example) - Ktor
   REST proxy example.
+
+## Compatibility
+
+The `sh.icelab.media` imports are aliases of the existing classes. Existing `icu.raidzero.media` imports remain supported in the new artifact.
+
+Previously published package coordinates remain separate releases; installing the new package does not automatically upgrade the old one.

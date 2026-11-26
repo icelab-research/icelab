@@ -1,7 +1,7 @@
 package icu.raidzero.demo.controller;
 
-import icu.raidzero.media.RaidzeroMediaClient;
-import icu.raidzero.media.RaidzeroMediaException;
+import sh.icelab.media.IceLabMediaClient;
+import sh.icelab.media.IceLabMediaException;
 import icu.raidzero.media.models.IngestRequest;
 import icu.raidzero.media.models.IngestResponse;
 import icu.raidzero.media.models.Task;
@@ -13,14 +13,14 @@ import java.util.Map;
 @RestController
 public class IngestController {
 
-    private final RaidzeroMediaClient client;
+    private final IceLabMediaClient client;
 
     /**
      * Creates an IngestController that handles media ingest and task status endpoints.
      *
-     * @param client the RaidzeroMediaClient used to call external media ingestion and task APIs
+     * @param client the IceLabMediaClient used to call external media ingestion and task APIs
      */
-    public IngestController(RaidzeroMediaClient client) {
+    public IngestController(IceLabMediaClient client) {
         this.client = client;
     }
 
@@ -33,7 +33,7 @@ public class IngestController {
      * @return a ResponseEntity containing:
      *         - 202 Accepted with an IngestResponse on success (contains asset_id, task_id, status),
      *         - 400 Bad Request with {"error": "url is required"} if "url" is missing or blank,
-     *         - {status from RaidzeroMediaException} with {"error": {"code": <code>, "message": <message>}} when RaidzeroMediaException is thrown,
+     *         - {status from IceLabMediaException} with {"error": {"code": <code>, "message": <message>}} when IceLabMediaException is thrown,
      *         - 500 Internal Server Error with {"error": <message>} for other failures.
      */
     @PostMapping("/ingest")
@@ -54,7 +54,7 @@ public class IngestController {
                     .build();
             IngestResponse resp = client.ingest(req);
             return ResponseEntity.accepted().body(resp);
-        } catch (RaidzeroMediaException e) {
+        } catch (IceLabMediaException e) {
             return ResponseEntity.status(e.getStatus()).body(
                     Map.of("error", Map.of("code", e.getCode(), "message", e.getMessage()))
             );
@@ -67,7 +67,7 @@ public class IngestController {
      * Retrieve current status and details for an ingest task.
      *
      * If successful, returns the Task for the given task identifier.
-     * If an RaidzeroMediaException is thrown, returns a response with the exception's HTTP status
+     * If an IceLabMediaException is thrown, returns a response with the exception's HTTP status
      * and a body of the form {"error": {"code": <code>, "message": <message>}}.
      * For other exceptions, returns 500 with a body of the form {"error": "<message>"}.
      *
@@ -79,7 +79,7 @@ public class IngestController {
         try {
             Task task = client.getTask(id);
             return ResponseEntity.ok(task);
-        } catch (RaidzeroMediaException e) {
+        } catch (IceLabMediaException e) {
             return ResponseEntity.status(e.getStatus()).body(
                     Map.of("error", Map.of("code", e.getCode(), "message", e.getMessage()))
             );

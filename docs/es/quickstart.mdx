@@ -10,24 +10,24 @@ Esta guía te lleva desde la clave de API hasta el primer resultado de búsqueda
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @raidzero/media@latest
+pnpm add @icelab/media@latest
 ```
 
 ```sh npm
-npm install @raidzero/media@latest
+npm install @icelab/media@latest
 ```
 
 ```sh bun
-bun install @raidzero/media@latest
+bun install @icelab/media@latest
 ```
 </CodeGroup>
 
 ## 1. Crear un cliente
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
 });
@@ -96,9 +96,9 @@ console.log(search.results);
 ## Ejemplo completo
 
 ```ts
-import { RaidzeroMedia, RaidzeroMediaError } from "@raidzero/media";
+import { IceLabMedia, IceLabMediaError } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
 });
@@ -127,7 +127,7 @@ try {
 
   console.log(search.results);
 } catch (error) {
-  if (error instanceof RaidzeroMediaError) {
+  if (error instanceof IceLabMediaError) {
     console.error(error.code, error.status, error.message);
   }
   throw error;

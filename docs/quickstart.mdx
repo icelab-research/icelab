@@ -19,24 +19,24 @@ export RAIDZERO_API_KEY="sk_live_…"
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @raidzero/media@0.2.1
+pnpm add @icelab/media@0.3.0
 ```
 
 ```sh npm
-npm install @raidzero/media@0.2.1
+npm install @icelab/media@0.3.0
 ```
 
 ```sh bun
-bun add @raidzero/media@0.2.1
+bun add @icelab/media@0.3.0
 ```
 </CodeGroup>
 
 ## Create a client
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
 });
@@ -90,9 +90,9 @@ Results include `start_ms` and `end_ms` so you can jump a player to the matching
 ## Full example
 
 ```ts
-import { RaidzeroMedia, RaidzeroMediaError } from "@raidzero/media";
+import { IceLabMedia, IceLabMediaError } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
 });
@@ -120,7 +120,7 @@ try {
 
   console.log(results);
 } catch (err) {
-  if (err instanceof RaidzeroMediaError) {
+  if (err instanceof IceLabMediaError) {
     console.error(err.code, err.status, err.message);
   }
   throw err;

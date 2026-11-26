@@ -326,3 +326,6 @@ class AsyncRaidzeroMedia:
     async def __aexit__(self, *_: Any) -> None:
         """close the client when leaving an async context manager."""
         await self.close()
+
+
+AsyncIceLabMedia = AsyncRaidzeroMedia

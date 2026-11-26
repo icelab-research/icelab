@@ -1,13 +1,13 @@
-# raidzero-media
+# icelab-media
 
-Python SDK for the raidzero media API.
+Python SDK for the Ice Lab media API.
 
-Version: `0.2.1`
+Version: `0.3.0`
 
 ## Installation
 
 ```sh
-pip install raidzero-media==0.2.1
+pip install icelab-media==0.3.0
 ```
 
 For local development in this repo:
@@ -16,12 +16,23 @@ For local development in this repo:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
-python3 -m compileall -q raidzero
+python3 -m compileall -q icelab raidzero
 ```
+
+## Compatibility
+
+The distribution is now `icelab-media`; the `icelab` and `raidzero` import
+paths share one implementation. Existing `RaidzeroMedia`, `AsyncRaidzeroMedia`
+and error symbols remain available. There is no need to change old code when
+installing the new distribution. The old `raidzero-media` distribution remains
+at its existing published version; upgrading to the new name requires
+`pip install icelab-media` once that distribution is published.
+
+The API endpoint and existing `RAIDZERO_*` environment variables are unchanged.
 
 ## Requirements
 
-- A Raidzero API key.
+- An Ice Lab API key.
 - The media API base URL.
 
 ## Client Setup
@@ -29,9 +40,9 @@ python3 -m compileall -q raidzero
 ```python
 import os
 
-from raidzero import RaidzeroMedia
+from icelab import IceLabMedia
 
-client = RaidzeroMedia(
+client = IceLabMedia(
     base_url="https://api.raidzero.icu",
     api_key=os.environ["RAIDZERO_API_KEY"],
     timeout_ms=30_000,
@@ -53,9 +64,9 @@ client = RaidzeroMedia(
 ```python
 import os
 
-from raidzero import RaidzeroMedia, RaidzeroMediaError
+from icelab import IceLabMedia, IceLabMediaError
 
-client = RaidzeroMedia(
+client = IceLabMedia(
     base_url="https://api.raidzero.icu",
     api_key=os.environ["RAIDZERO_API_KEY"],
 )
@@ -95,7 +106,7 @@ try:
     )
 
     print(search.results)
-except RaidzeroMediaError as error:
+except IceLabMediaError as error:
     print(error.code, error.status, error.message)
     raise
 finally:
@@ -189,9 +200,9 @@ client.delete_asset("video_123")
 ```python
 import os
 
-from raidzero import AsyncRaidzeroMedia
+from icelab import AsyncIceLabMedia
 
-async with AsyncRaidzeroMedia(
+async with AsyncIceLabMedia(
     base_url="https://api.raidzero.icu",
     api_key=os.environ["RAIDZERO_API_KEY"],
 ) as client:
@@ -207,24 +218,24 @@ async with AsyncRaidzeroMedia(
 
 ## Errors
 
-Every non-2xx API response raises `RaidzeroMediaError`.
+Every non-2xx API response raises `IceLabMediaError`.
 
 ```python
-from raidzero import RaidzeroMediaError
+from icelab import IceLabMediaError
 
 try:
     client.search({"query": "pricing", "asset_class": "customer_acme"})
-except RaidzeroMediaError as error:
+except IceLabMediaError as error:
     print(error.code)
     print(error.status)
     print(error.message)
     raise
 ```
 
-`RaidzeroMediaRequestTimeoutError` is raised when a single HTTP request exceeds
+`IceLabMediaRequestTimeoutError` is raised when a single HTTP request exceeds
 the client timeout.
 
-`RaidzeroMediaPollTimeoutError` is raised when `poll_task` exceeds its polling
+`IceLabMediaPollTimeoutError` is raised when `poll_task` exceeds its polling
 timeout before the task reaches `"ready"` or `"failed"`.
 
 ## API Surface

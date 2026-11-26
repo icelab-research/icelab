@@ -15,7 +15,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-validation")
     // local sdk jar — run `gradle jar` from ../../../java first
-    implementation(files("../../../java/build/libs/raidzero-media-0.2.1.jar"))
+    implementation(files("../../../java/build/libs/icelab-media-0.3.0.jar"))
     // jackson is provided by spring-boot-starter-web; jackson-databind pulled in by the sdk
     implementation("com.fasterxml.jackson.core:jackson-databind:2.17.1")
 }

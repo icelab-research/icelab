@@ -316,3 +316,6 @@ class RaidzeroMedia:
     def __exit__(self, *_: Any) -> None:
         """close the client when leaving a context manager."""
         self.close()
+
+
+IceLabMedia = RaidzeroMedia

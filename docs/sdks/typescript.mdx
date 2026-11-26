@@ -1,34 +1,34 @@
 ---
 title: "TypeScript"
-description: "@raidzero/media TypeScript SDK reference: create a client, ingest assets, poll indexing tasks, and search video, audio, and transcripts."
+description: "@icelab/media TypeScript SDK reference: create a client, ingest assets, poll indexing tasks, and search video, audio, and transcripts."
 ---
 
-`@raidzero/media` — requires a runtime with `fetch`, `FormData`, and `Blob`.
+`@icelab/media` — requires a runtime with `fetch`, `FormData`, and `Blob`.
 
-Current version: `0.2.1`. Pin it while the API is moving.
+Current version: `0.3.0`. Pin it while the API is moving.
 
 ## Install
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @raidzero/media@0.2.1
+pnpm add @icelab/media@0.3.0
 ```
 
 ```sh npm
-npm install @raidzero/media@0.2.1
+npm install @icelab/media@0.3.0
 ```
 
 ```sh bun
-bun add @raidzero/media@0.2.1
+bun add @icelab/media@0.3.0
 ```
 </CodeGroup>
 
 ## Create a client
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
 });
@@ -125,7 +125,7 @@ if (task.status === "failed") {
 }
 ```
 
-`pollTask` throws `RaidzeroMediaPollTimeoutError` if the task doesn't reach `ready` or `failed` within the timeout.
+`pollTask` throws `IceLabMediaPollTimeoutError` if the task doesn't reach `ready` or `failed` within the timeout.
 
 ### Check once
 
@@ -246,12 +246,12 @@ type Asset = {
 ## Errors
 
 ```ts
-import { RaidzeroMediaError } from "@raidzero/media";
+import { IceLabMediaError } from "@icelab/media";
 
 try {
   await client.search({ query: "...", asset_class: "customer_acme" });
 } catch (err) {
-  if (err instanceof RaidzeroMediaError) {
+  if (err instanceof IceLabMediaError) {
     console.error(err.code);    // machine-readable code
     console.error(err.status);  // HTTP status
     console.error(err.message); // human-readable
@@ -261,6 +261,6 @@ try {
 
 | Class | When |
 | --- | --- |
-| `RaidzeroMediaError` | Non-2xx API response. |
-| `RaidzeroMediaRequestTimeoutError` | Single request exceeded `timeoutMs`. |
-| `RaidzeroMediaPollTimeoutError` | `pollTask` timed out before terminal state. Carries `taskId`. |
+| `IceLabMediaError` | Non-2xx API response. |
+| `IceLabMediaRequestTimeoutError` | Single request exceeded `timeoutMs`. |
+| `IceLabMediaPollTimeoutError` | `pollTask` timed out before terminal state. Carries `taskId`. |

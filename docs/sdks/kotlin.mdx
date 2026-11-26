@@ -3,7 +3,7 @@ title: "Kotlin"
 description: "Coroutine-native Kotlin SDK reference for our media API, built on Ktor for ingesting assets, polling tasks, and running scoped search."
 ---
 
-`icu.raidzero:raidzero-media-kotlin` — coroutine-native Kotlin client built on Ktor. All methods are `suspend` functions.
+`sh.icelab:icelab-media-kotlin` — coroutine-native Kotlin client built on Ktor. All methods are `suspend` functions.
 
 Use this SDK in Kotlin services where cancellation should follow coroutine scope.
 
@@ -12,16 +12,16 @@ Use this SDK in Kotlin services where cancellation should follow coroutine scope
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("icu.raidzero:raidzero-media-kotlin:0.2.1")
+    implementation("sh.icelab:icelab-media-kotlin:0.3.0")
 }
 ```
 
 ## Create a client
 
 ```kotlin
-import icu.raidzero.media.RaidzeroMediaClient
+import sh.icelab.media.IceLabMediaClient
 
-val client = RaidzeroMediaClient(
+val client = IceLabMediaClient(
     apiKey = System.getenv("RAIDZERO_API_KEY"),
     baseUrl = "https://api.raidzero.icu"
 )
@@ -30,8 +30,8 @@ val client = RaidzeroMediaClient(
 ## Ingest
 
 ```kotlin
-import icu.raidzero.media.IngestRequest
-import icu.raidzero.media.MediaType
+import sh.icelab.media.IngestRequest
+import sh.icelab.media.MediaType
 
 val resp = client.ingest(
     IngestRequest(
@@ -46,8 +46,8 @@ val taskId = resp.taskId
 ## Poll until ready
 
 ```kotlin
-import icu.raidzero.media.RaidzeroMediaException
-import icu.raidzero.media.TaskStatus
+import sh.icelab.media.IceLabMediaException
+import sh.icelab.media.TaskStatus
 
 val task = client.pollTask(taskId, intervalMs = 2_000, timeoutMs = 120_000)
 
@@ -56,13 +56,13 @@ if (task.status == TaskStatus.Failed) {
 }
 ```
 
-`pollTask` throws `RaidzeroMediaException` on API errors or timeout.
+`pollTask` throws `IceLabMediaException` on API errors or timeout.
 
 ## Search
 
 ```kotlin
-import icu.raidzero.media.SearchMatchType
-import icu.raidzero.media.SearchRequest
+import sh.icelab.media.SearchMatchType
+import sh.icelab.media.SearchRequest
 
 val resp = client.search(
     SearchRequest(
@@ -94,12 +94,12 @@ client.deleteAsset("call_001")
 ## Errors
 
 ```kotlin
-import icu.raidzero.media.RaidzeroMediaException
-import icu.raidzero.media.SearchRequest
+import sh.icelab.media.IceLabMediaException
+import sh.icelab.media.SearchRequest
 
 try {
     client.search(SearchRequest(query = "..."))
-} catch (e: RaidzeroMediaException) {
+} catch (e: IceLabMediaException) {
     println("${e.code} ${e.status}: ${e.message}")
 }
 ```

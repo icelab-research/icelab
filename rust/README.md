@@ -1,19 +1,19 @@
-# raidzero_media
+# icelab_media
 
-Async Rust SDK for the raidzero media API.
+Async Rust SDK for the Ice Lab media API.
 
-Version: `0.2.1`
+Version: `0.3.0`
 
 ## Installation
 
 ```sh
-cargo add raidzero_media@0.2.1
+cargo add icelab_media@0.3.0
 ```
 
 For local development in this repo:
 
 ```sh
-cargo test -p raidzero_media
+cargo test -p icelab_media
 ```
 
 ## Usage
@@ -21,14 +21,14 @@ cargo test -p raidzero_media
 ```rust
 use std::time::Duration;
 
-use raidzero_media::{
+use icelab_media::{
     types::{IngestRequest, MediaMetadata, MediaType, SearchRequest, SearchType},
-    RaidzeroMedia,
+    IceLabMedia,
 };
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let client = RaidzeroMedia::new(
+    let client = IceLabMedia::new(
         "https://api.raidzero.icu",
         std::env::var("RAIDZERO_API_KEY")?,
     );
@@ -89,3 +89,16 @@ temporary monitor, and returns polling, callback, or cleanup failures.
 There is no standalone Rust app example yet. The crate-level examples live in
 [`src/lib.rs`](src/lib.rs) and the client examples live in
 [`src/client.rs`](src/client.rs).
+
+## Compatibility
+
+`RaidzeroMedia` and `RaidzeroMediaError` remain aliases for the same client and
+error types. To keep existing `use raidzero_media::...` imports when adopting
+the new package, use a Cargo dependency alias:
+
+```toml
+[dependencies]
+raidzero_media = { package = "icelab_media", version = "0.3.0" }
+```
+
+Existing published `raidzero_media` versions remain separate registry packages.

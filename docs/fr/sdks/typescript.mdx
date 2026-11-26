@@ -1,10 +1,10 @@
 ---
 title: "SDK TypeScript"
-description: "Référence du SDK TypeScript @raidzero/media : créez un client, ingérez des ressources, interrogez les tâches et recherchez vidéo, audio et transcriptions."
+description: "Référence du SDK TypeScript @icelab/media : créez un client, ingérez des ressources, interrogez les tâches et recherchez vidéo, audio et transcriptions."
 icon: "code"
 ---
 
-Le SDK `@raidzero/media` enveloppe l'API raidzero media pour les applications TypeScript.
+Le SDK `@icelab/media` enveloppe l'API raidzero media pour les applications TypeScript.
 Utilisez-le pour soumettre des actifs médias, attendre l'indexation et rechercher à travers les surfaces vidéo, audio
 et transcription avec vos propres identifiants d'actifs orientés client.
 
@@ -32,24 +32,24 @@ et transcription avec vos propres identifiants d'actifs orientés client.
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @raidzero/media@latest
+pnpm add @icelab/media@latest
 ```
 
 ```sh npm
-npm install @raidzero/media@latest
+npm install @icelab/media@latest
 ```
 
 ```sh bun
-bun install @raidzero/media@latest
+bun install @icelab/media@latest
 ```
 </CodeGroup>
 
 ## Créer un client
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
   timeoutMs: 30_000,
@@ -386,10 +386,10 @@ type Asset = {
 
 ## Erreurs
 
-Chaque réponse API non-2xx déclenche `RaidzeroMediaError`.
+Chaque réponse API non-2xx déclenche `IceLabMediaError`.
 
 ```ts
-import { RaidzeroMediaError } from "@raidzero/media";
+import { IceLabMediaError } from "@icelab/media";
 
 try {
   await client.search({
@@ -397,7 +397,7 @@ try {
     asset_class: "customer_acme",
   });
 } catch (error) {
-  if (error instanceof RaidzeroMediaError) {
+  if (error instanceof IceLabMediaError) {
     console.error(error.code);
     console.error(error.status);
     console.error(error.message);
@@ -406,8 +406,8 @@ try {
 }
 ```
 
-`RaidzeroMediaRequestTimeoutError` est levée lorsqu'une requête HTTP unique dépasse
+`IceLabMediaRequestTimeoutError` est levée lorsqu'une requête HTTP unique dépasse
 le délai d'expiration du client.
 
-`RaidzeroMediaPollTimeoutError` est levée lorsque `pollTask` dépasse son délai d'expiration
+`IceLabMediaPollTimeoutError` est levée lorsque `pollTask` dépasse son délai d'expiration
 avant que la tâche n'atteigne `"ready"` ou `"failed"`.

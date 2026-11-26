@@ -65,3 +65,9 @@ class RaidzeroMediaPollTimeoutError(TimeoutError):
 
 class RaidzeroMediaAlertCallbackError(RuntimeError):
     """raised when an alert callback fails."""
+
+
+IceLabMediaError = RaidzeroMediaError
+IceLabMediaAlertCallbackError = RaidzeroMediaAlertCallbackError
+IceLabMediaPollTimeoutError = RaidzeroMediaPollTimeoutError
+IceLabMediaRequestTimeoutError = RaidzeroMediaRequestTimeoutError

@@ -3,8 +3,8 @@ plugins {
     id 'maven-publish'
 }
 
-group = 'icu.raidzero'
-version = '0.2.1'
+group = 'sh.icelab'
+version = '0.3.0'
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
@@ -18,18 +18,19 @@ repositories {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.1'
 }
 
 publishing {
     publications {
         maven(MavenPublication) {
-            artifactId = 'raidzero-media-java'
+            artifactId = 'icelab-media-java'
             from components.java
 
             pom {
-                name = 'raidzero-media-java'
-                description = 'Java SDK for the raidzero media API'
+                name = 'icelab-media-java'
+                description = 'Java SDK for the Ice Lab media API'
                 url = 'https://github.com/icelab-research/icelab'
                 licenses {
                     license {
@@ -39,8 +40,8 @@ publishing {
                 }
                 developers {
                     developer {
-                        id = 'raidzero'
-                        name = 'raidzero'
+                        id = 'icelab'
+                        name = 'Ice Lab'
                     }
                 }
                 scm {

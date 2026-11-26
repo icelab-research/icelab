@@ -24,7 +24,7 @@ La primera vez que entres a una organización sin tokens y sin medios ingeridos,
     Haz clic en **Crear token**. Se genera un token con la etiqueta `default` y se muestra en la ventana.
   </Step>
   <Step title="Instalar el SDK">
-    Copia el comando `pnpm add @raidzero/media` y ejecútalo en tu proyecto.
+    Copia el comando `pnpm add @icelab/media` y ejecútalo en tu proyecto.
   </Step>
   <Step title="Ingerir tu primera llamada">
     Copia el fragmento inicial, pega tu token en `RAIDZERO_TOKEN` y ejecútalo.
@@ -62,9 +62,9 @@ Los tokens con una fecha de expiración pasada se marcan como **Caducados** y de
 Define el token como variable de entorno y pásalo al cliente del SDK. Nunca subas tokens al control de versiones.
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
 });

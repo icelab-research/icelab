@@ -6,15 +6,15 @@ description: "Go SDK reference for our media API: idiomatic Go with context.Cont
 ## Install
 
 ```sh
-go get github.com/icelab-research/icelab/go@v0.2.1
+go get github.com/icelab-research/icelab/go@v0.3.0
 ```
 
 ## Create a client
 
 ```go
-import raidzero "github.com/icelab-research/icelab/go"
+import "github.com/icelab-research/icelab/go/icelab"
 
-client := raidzero.New(
+client := icelab.New(
     "https://api.raidzero.icu",
     os.Getenv("RAIDZERO_API_KEY"),
 )
@@ -23,7 +23,7 @@ client := raidzero.New(
 Custom `http.Client`:
 
 ```go
-client := raidzero.NewWithHTTPClient(baseURL, apiKey, &http.Client{
+client := icelab.NewWithHTTPClient(baseURL, apiKey, &http.Client{
     Timeout: 30 * time.Second,
 })
 ```
@@ -31,7 +31,7 @@ client := raidzero.NewWithHTTPClient(baseURL, apiKey, &http.Client{
 ## Ingest
 
 ```go
-resp, err := client.Ingest(ctx, &raidzero.IngestRequest{
+resp, err := client.Ingest(ctx, icelab.IngestRequest{
     Source:     "url",
     AssetID:    "call_001",
     AssetClass: "customer_acme",
@@ -47,25 +47,22 @@ taskID := resp.TaskID
 ## Poll until ready
 
 ```go
-task, err := client.PollTask(ctx, taskID, &raidzero.PollOptions{
-    IntervalMs: 2000,
-    TimeoutMs:  120_000,
-})
+task, err := client.PollTask(ctx, taskID, 2000, 120_000)
 if err != nil {
-    return err // *raidzero.PollTimeoutError if timed out
+    return err // *icelab.PollTimeoutError if timed out
 }
 
-if task.Status == raidzero.TaskStatusFailed {
+if task.Status == icelab.TaskStatusFailed {
     return fmt.Errorf("indexing failed: %s", task.Error)
 }
 ```
 
-`PollOptions` is optional — pass `nil` for defaults (1500ms interval, 120s timeout).
+Pass `0` for the interval and timeout to use defaults (1500ms interval, 120s timeout).
 
 Distinguish a timeout error:
 
 ```go
-var pollErr *raidzero.PollTimeoutError
+var pollErr *icelab.PollTimeoutError
 if errors.As(err, &pollErr) {
     log.Printf("timed out polling task %s", pollErr.TaskID)
 }
@@ -74,7 +71,7 @@ if errors.As(err, &pollErr) {
 ## Search
 
 ```go
-resp, err := client.Search(ctx, &raidzero.SearchRequest{
+resp, err := client.Search(ctx, icelab.SearchRequest{
     Query:      "customer asks about pricing",
     AssetClass: "customer_acme",
     Types:      []string{"transcript"},
@@ -94,7 +91,7 @@ for _, r := range resp.Results {
 
 ```go
 // list
-resp, err := client.ListAssets(ctx, &raidzero.ListAssetsParams{Page: 1, Limit: 20})
+resp, err := client.ListAssets(ctx, 1, 20)
 
 // get one
 asset, err := client.GetAsset(ctx, "call_001")
@@ -105,10 +102,10 @@ err = client.DeleteAsset(ctx, "call_001")
 
 ## Errors
 
-Non-2xx API responses return `*raidzero.Error`:
+Non-2xx API responses return `*icelab.Error`:
 
 ```go
-var apiErr *raidzero.Error
+var apiErr *icelab.Error
 if errors.As(err, &apiErr) {
     log.Printf("api error %d [%s]: %s", apiErr.Status, apiErr.Code, apiErr.Message)
 }

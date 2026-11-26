@@ -1,9 +1,9 @@
 {
-   "name": "@raidzero/media",
-   "version": "0.2.1",
-   "description": "TypeScript SDK for the raidzero media API",
+   "name": "@icelab/media",
+   "version": "0.3.0",
+   "description": "TypeScript SDK for the Ice Lab media API",
    "license": "MIT",
-   "author": "raidzero",
+   "author": "Ice Lab",
    "type": "module",
    "main": "./dist/index.cjs",
    "module": "./dist/index.js",

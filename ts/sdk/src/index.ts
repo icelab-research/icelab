@@ -1,11 +1,14 @@
-// barrel export — public surface of @raidzero/media
+// barrel export — public surface of @icelab/media
 
-export { RaidzeroMedia } from "./client.js";
-export type { RaidzeroMediaOptions } from "./client.js";
+export { RaidzeroMedia, RaidzeroMedia as IceLabMedia } from "./client.js";
+export type { RaidzeroMediaOptions, RaidzeroMediaOptions as IceLabMediaOptions } from "./client.js";
 export {
   RaidzeroMediaError,
+  RaidzeroMediaError as IceLabMediaError,
   RaidzeroMediaPollTimeoutError,
+  RaidzeroMediaPollTimeoutError as IceLabMediaPollTimeoutError,
   RaidzeroMediaRequestTimeoutError,
+  RaidzeroMediaRequestTimeoutError as IceLabMediaRequestTimeoutError,
 } from "./errors.js";
 export type {
   AlertHandle,

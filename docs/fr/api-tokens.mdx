@@ -24,7 +24,7 @@ Vous pouvez créer autant de jetons que nécessaire et en révoquer un sans touc
     Cliquez sur **Créer un jeton**. Un jeton intitulé `default` est généré et révélé dans la fenêtre.
   </Step>
   <Step title="Installer le SDK">
-    Copiez la commande `pnpm add @raidzero/media` et exécutez-la dans votre projet.
+    Copiez la commande `pnpm add @icelab/media` et exécutez-la dans votre projet.
   </Step>
   <Step title="Ingérer votre premier appel">
     Copiez l'extrait de démarrage, collez votre jeton dans `RAIDZERO_TOKEN` et exécutez-le.
@@ -62,9 +62,9 @@ Les jetons dont la date d'expiration est passée sont marqués **Expiré** et ce
 Définissez le jeton dans une variable d'environnement et passez-la au client SDK. Ne committez jamais de jetons.
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   baseUrl: "https://api.raidzero.icu",
   apiKey: process.env.RAIDZERO_API_KEY!,
 });

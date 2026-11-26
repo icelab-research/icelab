@@ -1,8 +1,8 @@
-# raidzero-media-java
+# icelab-media-java
 
-Java 17 SDK for the raidzero media API.
+Java 17 SDK for the Ice Lab media API.
 
-Version: `0.2.1`
+Version: `0.3.0`
 
 ## Installation
 
@@ -10,7 +10,7 @@ Gradle:
 
 ```kotlin
 dependencies {
-    implementation("icu.raidzero:raidzero-media-java:0.2.1")
+    implementation("sh.icelab:icelab-media-java:0.3.0")
 }
 ```
 
@@ -23,14 +23,14 @@ gradle jar
 The local jar is written to:
 
 ```txt
-build/libs/raidzero-media-0.2.1.jar
+build/libs/icelab-media-0.3.0.jar
 ```
 
 ## Usage
 
 ```java
-import icu.raidzero.media.RaidzeroMediaClient;
-import icu.raidzero.media.RaidzeroMediaException;
+import sh.icelab.media.IceLabMediaClient;
+import sh.icelab.media.IceLabMediaException;
 import icu.raidzero.media.models.IngestRequest;
 import icu.raidzero.media.models.SearchRequest;
 import icu.raidzero.media.models.SearchResponse;
@@ -41,7 +41,7 @@ import java.util.Map;
 
 public class Example {
     public static void main(String[] args) throws Exception {
-        RaidzeroMediaClient client = new RaidzeroMediaClient.Builder()
+        IceLabMediaClient client = new IceLabMediaClient.Builder()
             .apiKey(System.getenv("RAIDZERO_API_KEY"))
             .baseUrl("https://api.raidzero.icu")
             .build();
@@ -65,7 +65,7 @@ public class Example {
             );
 
             System.out.println(search.getResults());
-        } catch (RaidzeroMediaException error) {
+        } catch (IceLabMediaException error) {
             System.err.println(error.getCode() + " " + error.getStatus() + " " + error.getMessage());
             throw error;
         }
@@ -95,3 +95,9 @@ temporary monitor, and throws any terminal polling or cleanup failure.
 
 - [`../apps/raidzero/java-example`](../apps/raidzero/java-example) - Spring Boot
   REST proxy example.
+
+## Compatibility
+
+The new artifact includes the existing `icu.raidzero.media` API. `IceLabMediaClient` shares its model classes, so existing model imports and exception handlers keep working. New callers can catch `sh.icelab.media.IceLabMediaException`.
+
+Previously published package coordinates remain separate releases; installing the new package does not automatically upgrade the old one.

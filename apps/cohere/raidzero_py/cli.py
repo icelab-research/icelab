@@ -5,19 +5,19 @@ import asyncio
 import sys
 import time
 
-from raidzero import RaidzeroMedia, AsyncRaidzeroMedia
+from icelab import IceLabMedia, AsyncIceLabMedia
 
 from .config import config
 
 
-def _client() -> RaidzeroMedia:
+def _client() -> IceLabMedia:
     """
-    Create and return an RaidzeroMedia client configured with the application's settings.
+    Create and return an IceLabMedia client configured with the application's settings.
     
     Returns:
-        RaidzeroMedia: Client instance initialized with config.api_key and config.base_url.
+        IceLabMedia: Client instance initialized with config.api_key and config.base_url.
     """
-    return RaidzeroMedia(api_key=config.api_key, base_url=config.base_url)
+    return IceLabMedia(api_key=config.api_key, base_url=config.base_url)
 
 
 def _print_results(results: list) -> None:

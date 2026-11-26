@@ -1,35 +1,49 @@
-# @raidzero/media
+# @icelab/media
 
-TypeScript SDK for the raidzero media API.
+TypeScript SDK for the Ice Lab media API.
 
-Version: `0.2.1`
+Version: `0.3.0`
 
 ## Installation
 
 ```sh
-pnpm add @raidzero/media@latest
+pnpm add @icelab/media@latest
 ```
 
 ```sh
-npm install @raidzero/media@latest
+npm install @icelab/media@latest
 ```
 
 ```sh
-bun install @raidzero/media@latest
+bun install @icelab/media@latest
 ```
+
+## Compatibility
+
+`RaidzeroMedia` and its options and error names remain available as aliases of
+the same client and error constructors. Existing installations of
+`@raidzero/media` keep working. To keep the old import path when installing the
+new package, use an npm alias:
+
+```sh
+npm install @raidzero/media@npm:@icelab/media@0.3.0
+```
+
+The `@icelab/media` package must be published before these commands can be used.
+The API endpoint and existing `RAIDZERO_*` environment variables are unchanged.
 
 ## Requirements
 
-- A Raidzero API key.
+- An Ice Lab API key.
 - The media API base URL.
 - A runtime with `fetch`, `FormData`, and `Blob` support.
 
 ## Client Setup
 
 ```ts
-import { RaidzeroMedia } from "@raidzero/media";
+import { IceLabMedia } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   apiKey: process.env.RAIDZERO_API_KEY!,
 });
 ```
@@ -37,7 +51,7 @@ const client = new RaidzeroMedia({
 | Option      | Required | Description                                                                                                    |
 | ----------- | -------: | -------------------------------------------------------------------------------------------------------------- |
 | `apiKey`    |      yes | API key sent as an `Authorization: Bearer` token.                                                              |
-| `baseUrl`   |       no | Base URL for the raidzero media API. Defaults to `RAIDZERO_BASE_URL` env var, then `https://api.raidzero.icu`. |
+| `baseUrl`   |       no | Base URL for the Ice Lab media API. Defaults to `RAIDZERO_BASE_URL` env var, then `https://api.raidzero.icu`. |
 | `timeoutMs` |       no | Per-request timeout in milliseconds. Defaults to `30_000`.                                                     |
 
 To point the client at a local server, set
@@ -45,7 +59,7 @@ To point the client at a local server, set
 needed. Or pass it explicitly:
 
 ```ts
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   apiKey: "...",
   baseUrl: "http://localhost:8080",
 });
@@ -64,9 +78,9 @@ const client = new RaidzeroMedia({
 ## Quickstart
 
 ```ts
-import { RaidzeroMedia, RaidzeroMediaError } from "@raidzero/media";
+import { IceLabMedia, IceLabMediaError } from "@icelab/media";
 
-const client = new RaidzeroMedia({
+const client = new IceLabMedia({
   apiKey: process.env.RAIDZERO_API_KEY!,
 });
 
@@ -103,7 +117,7 @@ try {
 
   console.log(search.results);
 } catch (error) {
-  if (error instanceof RaidzeroMediaError) {
+  if (error instanceof IceLabMediaError) {
     console.error(error.code, error.status, error.message);
   }
   throw error;
@@ -449,10 +463,10 @@ type Asset = {
 
 ## Errors
 
-Every non-2xx API response throws `RaidzeroMediaError`.
+Every non-2xx API response throws `IceLabMediaError`.
 
 ```ts
-import { RaidzeroMediaError } from "@raidzero/media";
+import { IceLabMediaError } from "@icelab/media";
 
 try {
   await client.search({
@@ -460,7 +474,7 @@ try {
     asset_class: "customer_acme",
   });
 } catch (error) {
-  if (error instanceof RaidzeroMediaError) {
+  if (error instanceof IceLabMediaError) {
     console.error(error.code);
     console.error(error.status);
     console.error(error.message);
@@ -481,10 +495,10 @@ Known API error codes include:
 - `not_found`
 - `rate_limited`
 
-`RaidzeroMediaRequestTimeoutError` is thrown when a single HTTP request exceeds
+`IceLabMediaRequestTimeoutError` is thrown when a single HTTP request exceeds
 the client timeout.
 
-`RaidzeroMediaPollTimeoutError` is thrown when `pollTask` exceeds its polling
+`IceLabMediaPollTimeoutError` is thrown when `pollTask` exceeds its polling
 timeout before the task reaches `"ready"` or `"failed"`.
 
 ## API Surface

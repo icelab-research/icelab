@@ -1,16 +1,16 @@
 ---
 title: "Python"
-description: "raidzero-media Python SDK reference: create sync or async clients, ingest assets, poll indexing tasks, and search media."
+description: "icelab-media Python SDK reference: create sync or async clients, ingest assets, poll indexing tasks, and search media."
 ---
 
-`raidzero-media` supports Python 3.9 and newer.
+`icelab-media` supports Python 3.9 and newer.
 
-Current version: `0.2.1`.
+Current version: `0.3.0`.
 
 ## Install
 
 ```sh
-pip install raidzero-media==0.2.1
+pip install icelab-media==0.3.0
 ```
 
 ## Create a client
@@ -18,9 +18,9 @@ pip install raidzero-media==0.2.1
 ```python
 import os
 
-from raidzero import RaidzeroMedia
+from icelab import IceLabMedia
 
-client = RaidzeroMedia(
+client = IceLabMedia(
     base_url="https://api.raidzero.icu",
     api_key=os.environ["RAIDZERO_API_KEY"],
 )
@@ -53,18 +53,18 @@ results = client.search(
 ## Async client
 
 ```python
-from raidzero import AsyncRaidzeroMedia
+from icelab import AsyncIceLabMedia
 
-async with AsyncRaidzeroMedia(
+async with AsyncIceLabMedia(
     base_url="https://api.raidzero.icu",
     api_key=os.environ["RAIDZERO_API_KEY"],
 ) as client:
     assets = await client.list_assets()
 ```
 
-API failures raise `RaidzeroMediaError`. Request and polling timeouts use the
-more specific `RaidzeroMediaRequestTimeoutError` and
-`RaidzeroMediaPollTimeoutError` types.
+API failures raise `IceLabMediaError`. Request and polling timeouts use the
+more specific `IceLabMediaRequestTimeoutError` and
+`IceLabMediaPollTimeoutError` types.
 
 See the package [README](https://github.com/icelab-research/icelab/tree/main/python)
 for the complete API and request shapes.

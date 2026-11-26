@@ -1,9 +1,9 @@
 package icu.raidzero.demo.routes
 
-import icu.raidzero.media.SearchMatchType
-import icu.raidzero.media.RaidzeroMediaClient
-import icu.raidzero.media.RaidzeroMediaException
-import icu.raidzero.media.SearchRequest
+import sh.icelab.media.SearchMatchType
+import sh.icelab.media.IceLabMediaClient
+import sh.icelab.media.IceLabMediaException
+import sh.icelab.media.SearchRequest
 import io.ktor.http.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
@@ -40,15 +40,15 @@ private fun String.toMatchType(): SearchMatchType? = when (this) {
  * POST /search:
  * - Accepts a JSON body matching SearchBody (fields: `query`, optional `types`, optional `asset_ids`, optional `threshold`).
  * - Converts `types` strings to internal match types before calling the client.
- * - On success responds with the client's search response; on failure responds with the RaidzeroMediaException status and an error object containing `code` and `message`.
+ * - On success responds with the client's search response; on failure responds with the IceLabMediaException status and an error object containing `code` and `message`.
  *
  * GET /assets:
  * - Accepts optional query parameters `page` (default 1) and `limit` (default 20).
- * - On success responds with the client's listAssets response; on failure responds with the RaidzeroMediaException status and an error object containing `code` and `message`.
+ * - On success responds with the client's listAssets response; on failure responds with the IceLabMediaException status and an error object containing `code` and `message`.
  *
  * @param client Client used to perform search and asset listing operations.
  */
-fun Route.searchRoutes(client: RaidzeroMediaClient) {
+fun Route.searchRoutes(client: IceLabMediaClient) {
     // POST /search — semantic search
     post("/search") {
         val body = call.receive<SearchBody>()
@@ -72,7 +72,7 @@ fun Route.searchRoutes(client: RaidzeroMediaClient) {
             )
             val resp = client.search(req)
             call.respond(resp)
-        } catch (e: RaidzeroMediaException) {
+        } catch (e: IceLabMediaException) {
             call.respond(HttpStatusCode.fromValue(e.status), mapOf("error" to mapOf("code" to e.code, "message" to e.message)))
         }
     }
@@ -85,7 +85,7 @@ fun Route.searchRoutes(client: RaidzeroMediaClient) {
         try {
             val resp = client.listAssets(page = page, limit = limit)
             call.respond(resp)
-        } catch (e: RaidzeroMediaException) {
+        } catch (e: IceLabMediaException) {
             call.respond(HttpStatusCode.fromValue(e.status), mapOf("error" to mapOf("code" to e.code, "message" to e.message)))
         }
     }

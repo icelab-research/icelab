@@ -1,7 +1,7 @@
 package icu.raidzero.demo.controller;
 
-import icu.raidzero.media.RaidzeroMediaClient;
-import icu.raidzero.media.RaidzeroMediaException;
+import sh.icelab.media.IceLabMediaClient;
+import sh.icelab.media.IceLabMediaException;
 import icu.raidzero.media.models.AssetListResponse;
 import icu.raidzero.media.models.SearchRequest;
 import icu.raidzero.media.models.SearchResponse;
@@ -14,12 +14,12 @@ import java.util.Map;
 @RestController
 public class SearchController {
 
-    private final RaidzeroMediaClient client;
+    private final IceLabMediaClient client;
 
     /**
-     * Create a SearchController backed by the provided RaidzeroMediaClient.
+     * Create a SearchController backed by the provided IceLabMediaClient.
      */
-    public SearchController(RaidzeroMediaClient client) {
+    public SearchController(IceLabMediaClient client) {
         this.client = client;
     }
 
@@ -29,7 +29,7 @@ public class SearchController {
      *
      * @param dto the deserialized and validated request body
      * @return 200 OK with the SearchResponse on success; 400 Bad Request when validation
-     *         fails (e.g. query is blank); the HTTP status from RaidzeroMediaException with
+     *         fails (e.g. query is blank); the HTTP status from IceLabMediaException with
      *         body {"error":{"code":..., "message":...}} when that exception is thrown;
      *         500 Internal Server Error with {"error": "<message>"} for other unexpected errors
      */
@@ -45,7 +45,7 @@ public class SearchController {
 
             SearchResponse resp = client.search(builder.build());
             return ResponseEntity.ok(resp);
-        } catch (RaidzeroMediaException e) {
+        } catch (IceLabMediaException e) {
             return ResponseEntity.status(e.getStatus()).body(
                     Map.of("error", Map.of("code", e.getCode(), "message", e.getMessage()))
             );
@@ -61,7 +61,7 @@ public class SearchController {
      * @param limit the maximum number of assets per page
      * @return an HTTP response containing either:
      *         - an AssetListResponse on success,
-     *         - an error object with keys `code` and `message` and the HTTP status from RaidzeroMediaException when a RaidzeroMediaException is thrown,
+     *         - an error object with keys `code` and `message` and the HTTP status from IceLabMediaException when a IceLabMediaException is thrown,
      *         - or an error object with the exception message and HTTP 500 for other exceptions
      */
     @GetMapping("/assets")
@@ -71,7 +71,7 @@ public class SearchController {
         try {
             AssetListResponse resp = client.listAssets(page, limit);
             return ResponseEntity.ok(resp);
-        } catch (RaidzeroMediaException e) {
+        } catch (IceLabMediaException e) {
             return ResponseEntity.status(e.getStatus()).body(
                     Map.of("error", Map.of("code", e.getCode(), "message", e.getMessage()))
             );
