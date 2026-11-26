@@ -150,6 +150,77 @@ defmodule EllieAiWeb.TelnyxWebhookControllerTest do
     end
   end
 
+  describe "media streaming URL" do
+    setup do
+      ngrok_url = System.get_env("NGROK_URL")
+      public_url = Application.get_env(:ellie_ai, :public_url)
+      endpoint_config = Application.fetch_env!(:ellie_ai, EllieAiWeb.Endpoint)
+
+      System.delete_env("NGROK_URL")
+      Application.delete_env(:ellie_ai, :public_url)
+
+      # runtime.exs builds this endpoint url from PHX_HOST in production.
+      deployed_config =
+        Keyword.put(endpoint_config, :url,
+          host: "ellie-staging.example.test",
+          scheme: "https",
+          port: 443
+        )
+
+      EllieAiWeb.Endpoint.config_change([{EllieAiWeb.Endpoint, deployed_config}], [])
+
+      on_exit(fn ->
+        if ngrok_url,
+          do: System.put_env("NGROK_URL", ngrok_url),
+          else: System.delete_env("NGROK_URL")
+
+        if public_url,
+          do: Application.put_env(:ellie_ai, :public_url, public_url),
+          else: Application.delete_env(:ellie_ai, :public_url)
+
+        EllieAiWeb.Endpoint.config_change([{EllieAiWeb.Endpoint, endpoint_config}], [])
+      end)
+    end
+
+    for {source, expected_url} <- [
+          {:endpoint, "wss://ellie-staging.example.test/telnyx/media-streaming"},
+          {:public_url, "wss://public.example.test/telnyx/media-streaming"},
+          {:ngrok, "wss://tunnel.example.test/telnyx/media-streaming"}
+        ] do
+      test "uses #{source} for the provider media URL", %{conn: conn} do
+        case unquote(source) do
+          :endpoint ->
+            :ok
+
+          :public_url ->
+            Application.put_env(:ellie_ai, :public_url, "https://public.example.test")
+
+          :ngrok ->
+            Application.put_env(:ellie_ai, :public_url, "https://public.example.test")
+            System.put_env("NGROK_URL", "https://tunnel.example.test")
+        end
+
+        expected_url = unquote(expected_url)
+
+        Req.Test.expect(EllieAi.Telnyx.Client, fn request ->
+          assert request.request_path == "/v2/calls/media-url-test/actions/streaming_start"
+          assert request.body_params["stream_url"] == expected_url
+          Req.Test.json(request, %{"data" => %{}})
+        end)
+
+        body =
+          Jason.encode!(%{
+            "data" => %{
+              "event_type" => "call.answered",
+              "payload" => %{"call_control_id" => "media-url-test"}
+            }
+          })
+
+        assert conn |> signed_post(body) |> response(200) == ""
+      end
+    end
+  end
+
   defp signed_post(conn, body) do
     conn =
       Enum.reduce(TelnyxSigningHelper.headers_for(body), conn, fn {k, v}, acc ->

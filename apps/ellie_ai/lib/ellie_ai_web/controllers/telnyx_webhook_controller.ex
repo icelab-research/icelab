@@ -127,12 +127,12 @@ defmodule EllieAiWeb.TelnyxWebhookController do
     end
   end
 
-  # dev uses the ngrok url written into root .env by `mise run dev`; prod uses PHX_HOST.
+  # deployed endpoints already carry the public scheme, host and port from runtime config.
   defp media_streaming_url do
     base =
       System.get_env("NGROK_URL") ||
         Application.get_env(:ellie_ai, :public_url) ||
-        "https://example.com"
+        EllieAiWeb.Endpoint.url()
 
     base
     |> String.replace_prefix("https://", "wss://")
