@@ -1,8 +1,8 @@
 # Ice Lab
 
-[![typescript sdk](https://github.com/icelab-research/icelab/actions/workflows/publish-ts-sdk.yml/badge.svg)](https://github.com/icelab-research/icelab/actions/workflows/publish-ts-sdk.yml)
+[![Ice Lab](docs/logos/ice-lab-banner.png)](https://icelab.sh)
 
-Ice Lab builds models and tools for media applications. This repository holds
+Ice Lab makes your videos searchable through one API. This repository holds
 the SDKs, documentation and example apps for two of its products:
 
 - [Ice Lab API](https://icelab.sh/products/api): models and infrastructure for
