@@ -20,7 +20,7 @@ defmodule EllieAi.EnvCheck do
     {"RESTO_BASE_URL", :prod, "base url for resto's /api."},
     {"SECRET_KEY_BASE", :prod, "phoenix endpoint signing key. generate with `mix phx.gen.secret`."},
     {"DATABASE_PATH", :prod, "absolute path to ellie's sqlite file (e.g. /etc/ellie_ai/ellie_ai.db)."},
-    {"PHX_HOST", :prod, "public hostname (e.g. ellie-ai.sf-voice.sh)."},
+    {"PHX_HOST", :prod, "public hostname (e.g. ellie-ai.raidzero.icu)."},
     # F4 (eng review 2026-05-10): without this, AudioBridge returns :ignore
     # and the call tree boots without an audio bridge — caller hears silence
     # on a connected line. fail boot, don't degrade.
@@ -29,7 +29,7 @@ defmodule EllieAi.EnvCheck do
     {"TELNYX_PUBLIC_KEY", :prod, "telnyx ed25519 public key — verifies inbound webhook signatures."},
     {"PHONE_NUMBER", :prod, "telnyx number ellie answers calls on (E.164)."},
     {"STAFF_PHONE_E164", :prod, "fallback staff phone for escalation (E.164)."},
-    {"S3_BUCKET_NAME", :prod, "s3 bucket for call recording archive (e.g. sf-voice-demo-calls)."},
+    {"S3_BUCKET_NAME", :prod, "s3 bucket for call recording archive (e.g. icelab-demo-calls)."},
     {"AWS_ACCESS_KEY_ID", :prod, "aws access key id (s3 + ses)."},
     {"AWS_SECRET_ACCESS_KEY", :prod, "aws secret access key."},
     {"AWS_REGION", :prod, "aws region (e.g. us-west-1)."}

@@ -13,8 +13,8 @@ import { config } from "../config.js";
  */
 export async function ingestRoutes(app: FastifyInstance) {
   const client = new IceLabMedia({
-    baseUrl: config.sfVoice.baseUrl,
-    apiKey: config.sfVoice.apiKey,
+    baseUrl: config.iceLab.baseUrl,
+    apiKey: config.iceLab.apiKey,
   });
 
   // submit a URL for ingest — returns immediately with asset_id + task_id

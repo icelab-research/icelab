@@ -430,7 +430,7 @@ defmodule RestoBookingAppWeb.ApiDocsLive do
   defp auth_curl_example do
     """
     curl -sH "authorization: Bearer $INTERNAL_API_TOKEN" \\
-      https://resto-demo.sf-voice.sh/api/customers
+      https://resto-demo.raidzero.icu/api/customers
     """
   end
 

@@ -42,7 +42,7 @@ function optionalNumber(name: string, fallback: number): number {
 }
 
 export const config = {
-  sfVoice: {
+  iceLab: {
     get apiKey() {
       return required("ICELAB_API_KEY");
     },

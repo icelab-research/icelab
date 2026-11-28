@@ -11,8 +11,8 @@ import { config } from "../config.js";
  */
 export async function searchRoutes(app: FastifyInstance) {
   const client = new IceLabMedia({
-    baseUrl: config.sfVoice.baseUrl,
-    apiKey: config.sfVoice.apiKey,
+    baseUrl: config.iceLab.baseUrl,
+    apiKey: config.iceLab.apiKey,
   });
 
   // semantic search across all indexed media
