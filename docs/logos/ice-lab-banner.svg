@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="480" viewBox="0 0 1600 480" role="img" aria-labelledby="title description">
   <title id="title">Ice Lab</title>
   <desc id="description">Ice Lab makes your videos searchable through one API.</desc>
-  <rect width="1600" height="480" fill="#dfff00"/>
-  <g fill="#090a0a" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
-    <text x="72" y="72" font-size="24" font-weight="700" letter-spacing="0.5">ICE LAB</text>
-    <text x="72" y="230" font-size="92" letter-spacing="-4">makes your videos</text>
-    <text x="72" y="340" font-size="92" letter-spacing="-4">searchable through one API.</text>
+  <rect width="1600" height="480" fill="#ffffff"/>
+  <rect x="450" y="143.12" width="288.8" height="87.39999999999999" fill="#dfff00"/>
+  <g fill="#090a0a" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="76" letter-spacing="-1.5">
+    <text x="459.88" y="210" font-weight="800" letter-spacing="-2.8">ICE LAB</text>
+    <text x="755.52" y="210" font-weight="300">makes your videos</text>
+    <text x="450" y="324.0" font-weight="300">searchable through one API.</text>
   </g>
 </svg>

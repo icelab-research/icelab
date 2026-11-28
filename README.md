@@ -2,13 +2,12 @@
 
 [![Ice Lab](docs/logos/ice-lab-banner.png)](https://icelab.sh)
 
-Ice Lab makes your videos searchable through one API. This repository holds
-the SDKs, documentation and example apps for the Ice Lab API:
+Ice Lab makes your videos searchable through one API.
 
-- [Ice Lab API](https://icelab.sh/products/api): models and infrastructure for
-  media ingest, processing, generation, captions and search.
+This repository holds the SDKs, documentation and example apps for ingesting
+media and searching it with the [Ice Lab API](https://icelab.sh/api).
 
-[Explore our work](https://icelab.sh/products) · [Meet Ice Lab](https://icelab.sh/company) · [Contact](mailto:contact@icelab.sh)
+[Explore the API](https://icelab.sh/api) · [Meet Ice Lab](https://icelab.sh/company) · [Contact](mailto:contact@icelab.sh)
 
 ## Contents
 
