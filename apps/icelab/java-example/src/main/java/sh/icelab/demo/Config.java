@@ -21,7 +21,7 @@ public class Config {
      * @throws IllegalStateException if {@code ICELAB_API_KEY} is missing or blank
      */
     @Bean
-    public IceLabMediaClient sfVoiceClient() {
+    public IceLabMediaClient iceLabClient() {
         String apiKey = System.getenv("ICELAB_API_KEY");
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("required env var missing: ICELAB_API_KEY");

@@ -18,7 +18,7 @@ defmodule RestoBookingApp.EnvCheck do
      "phoenix endpoint signing key. generate with `mix phx.gen.secret`."},
     {"DATABASE_PATH", :prod,
      "absolute path to resto's sqlite file (e.g. /etc/resto_booking_app/resto_booking_app.db)."},
-    {"PHX_HOST", :prod, "public hostname (e.g. resto-demo.sf-voice.sh)."}
+    {"PHX_HOST", :prod, "public hostname (e.g. resto-demo.raidzero.icu)."}
   ]
 
   @doc """

@@ -246,7 +246,7 @@ defmodule EllieAiWeb.AdminOrganizationsLive do
             form={@form}
             field={:resto_base_url}
             label="Resto base URL"
-            placeholder="https://resto-demo.sf-voice.sh"
+            placeholder="https://resto-demo.raidzero.icu"
           />
           <.field
             form={@form}

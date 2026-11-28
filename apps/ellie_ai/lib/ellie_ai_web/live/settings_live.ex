@@ -229,7 +229,7 @@ defmodule EllieAiWeb.SettingsLive do
                 form={@org_form}
                 field={:resto_base_url}
                 label="Resto base URL"
-                hint="e.g. https://resto-demo.sf-voice.sh"
+                hint="e.g. https://resto-demo.raidzero.icu"
               />
               <.org_field
                 form={@org_form}
