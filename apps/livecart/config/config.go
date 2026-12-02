@@ -18,7 +18,7 @@ type Config struct {
 // Load reads configuration from environment variables and validates required values.
 // It attempts to load a `.env` file (ignored if missing), requires `ICELAB_API_KEY`
 // (returns an error if empty), uses `ICELAB_BASE_URL` with a default of
-// `https://api.raidzero.icu` when unset, and captures `SAMPLE_MEDIA_URL` if present.
+// `https://api.icelab.sh` when unset, and captures `SAMPLE_MEDIA_URL` if present.
 func Load() (*Config, error) {
 	// load .env if present — optional, never required
 	_ = godotenv.Load()
@@ -30,7 +30,7 @@ func Load() (*Config, error) {
 
 	baseURL := strings.TrimSpace(os.Getenv("ICELAB_BASE_URL"))
 	if baseURL == "" {
-		baseURL = "https://api.raidzero.icu"
+		baseURL = "https://api.icelab.sh"
 	}
 
 	return &Config{

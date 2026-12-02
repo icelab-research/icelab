@@ -37,7 +37,7 @@ const client = new IceLabMedia({
 | Option      | Required | Description                                                                                                    |
 | ----------- | -------: | -------------------------------------------------------------------------------------------------------------- |
 | `apiKey`    |      yes | API key sent as an `Authorization: Bearer` token.                                                              |
-| `baseUrl`   |       no | Base URL for the Ice Lab media API. Defaults to `ICELAB_BASE_URL` env var, then `https://api.raidzero.icu`. |
+| `baseUrl`   |       no | Base URL for the Ice Lab media API. Defaults to `ICELAB_BASE_URL` env var, then `https://api.icelab.sh`. |
 | `timeoutMs` |       no | Per-request timeout in milliseconds. Defaults to `30_000`.                                                     |
 
 To point the client at a local server, set
@@ -382,7 +382,7 @@ Example:
       "start_ms": 42000,
       "end_ms": 58000,
       "match_type": "transcript",
-      "thumbnail_url": "https://api.raidzero.icu/assets/video_123/thumb.jpg"
+      "thumbnail_url": "https://api.icelab.sh/assets/video_123/thumb.jpg"
     }
   ],
   "page_info": {

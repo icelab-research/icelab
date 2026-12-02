@@ -48,7 +48,7 @@ class Config:
         
         Attempts to load a `.env` file using `python-dotenv` if available (silently ignores ImportError). Sets:
         - `self.api_key` from `ICELAB_API_KEY` (raises RuntimeError if missing or blank).
-        - `self.base_url` from `ICELAB_BASE_URL`, defaulting to "https://api.raidzero.icu".
+        - `self.base_url` from `ICELAB_BASE_URL`, defaulting to "https://api.icelab.sh".
         - `self.sample_media_url` from `SAMPLE_MEDIA_URL`, defaulting to an empty string.
         """
         try:
@@ -58,7 +58,7 @@ class Config:
             pass
 
         self.api_key = _required("ICELAB_API_KEY")
-        self.base_url = _optional("ICELAB_BASE_URL", "https://api.raidzero.icu")
+        self.base_url = _optional("ICELAB_BASE_URL", "https://api.icelab.sh")
         self.sample_media_url = _optional("SAMPLE_MEDIA_URL", "")
 
 

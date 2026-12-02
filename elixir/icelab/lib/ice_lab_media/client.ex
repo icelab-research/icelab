@@ -6,7 +6,7 @@ defmodule IceLabMedia.Client do
 
   fields:
   - `api_key`   — sent as an authorization bearer token
-  - `base_url`  — scheme + host, no trailing slash (e.g. "https://api.raidzero.icu")
+  - `base_url`  — scheme + host, no trailing slash (e.g. "https://api.icelab.sh")
   - `http_opts` — keyword list forwarded verbatim to every `Req` call
   """
 

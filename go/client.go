@@ -2,7 +2,7 @@
 //
 // Quick start:
 //
-//	client := icelab.New("https://api.raidzero.icu", os.Getenv("ICELAB_API_KEY"))
+//	client := icelab.New("https://api.icelab.sh", os.Getenv("ICELAB_API_KEY"))
 //
 //	resp, err := client.Ingest(ctx, icelab.IngestRequest{
 //	    Source: "url",
@@ -38,7 +38,7 @@ type Client struct {
 
 // New creates a client.
 //
-// baseURL should not have a trailing slash (e.g. "https://api.raidzero.icu").
+// baseURL should not have a trailing slash (e.g. "https://api.icelab.sh").
 // apiKey is sent as a bearer token on every request.
 func New(baseURL, apiKey string) *Client {
 	return &Client{

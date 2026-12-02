@@ -46,7 +46,7 @@ export const config = {
     get apiKey() {
       return required("ICELAB_API_KEY");
     },
-    baseUrl: optional("ICELAB_BASE_URL", "https://api.raidzero.icu"),
+    baseUrl: optional("ICELAB_BASE_URL", "https://api.icelab.sh"),
     sampleMediaUrl: optional("SAMPLE_MEDIA_URL", ""),
   },
   server: {

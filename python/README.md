@@ -32,7 +32,7 @@ import os
 from icelab import IceLabMedia
 
 client = IceLabMedia(
-    base_url="https://api.raidzero.icu",
+    base_url="https://api.icelab.sh",
     api_key=os.environ["ICELAB_API_KEY"],
     timeout_ms=30_000,
 )
@@ -56,7 +56,7 @@ import os
 from icelab import IceLabMedia, IceLabMediaError
 
 client = IceLabMedia(
-    base_url="https://api.raidzero.icu",
+    base_url="https://api.icelab.sh",
     api_key=os.environ["ICELAB_API_KEY"],
 )
 
@@ -192,7 +192,7 @@ import os
 from icelab import AsyncIceLabMedia
 
 async with AsyncIceLabMedia(
-    base_url="https://api.raidzero.icu",
+    base_url="https://api.icelab.sh",
     api_key=os.environ["ICELAB_API_KEY"],
 ) as client:
     ingest = await client.ingest(

@@ -3,6 +3,21 @@ title: "Changelog"
 description: "Product updates and changes to Ice Lab."
 ---
 
+<Update label="December 1, 2026">
+
+## Media API host moves to api.icelab.sh
+
+The default base URL is now `https://api.icelab.sh` in every SDK (TypeScript,
+Python, Go, Rust, Elixir, Java, Kotlin and C++) and in the examples. The media
+routes (`/api/v1/assets`, ingest, tasks, search, monitors, prefixes, asset
+classes and projects) are served from this host only; `api.raidzero.icu` now
+serves Raidzero observability.
+
+If you pass a base URL yourself, or set `ICELAB_BASE_URL`, change
+`https://api.raidzero.icu` to `https://api.icelab.sh`.
+
+</Update>
+
 <Update label="November 26, 2026">
 
 ## Ice Lab SDK 0.4.0 — clean rename

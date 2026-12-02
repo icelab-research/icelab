@@ -32,7 +32,7 @@ import (
 
 func main() {
  ctx := context.Background()
- client := icelab.New("https://api.raidzero.icu", os.Getenv("ICELAB_API_KEY"))
+ client := icelab.New("https://api.icelab.sh", os.Getenv("ICELAB_API_KEY"))
 
  ingest, err := client.Ingest(ctx, icelab.IngestRequest{
   Source:    "url",

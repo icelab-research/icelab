@@ -43,7 +43,7 @@ public class Example {
     public static void main(String[] args) throws Exception {
         IceLabMediaClient client = new IceLabMediaClient.Builder()
             .apiKey(System.getenv("ICELAB_API_KEY"))
-            .baseUrl("https://api.raidzero.icu")
+            .baseUrl("https://api.icelab.sh")
             .build();
 
         try {

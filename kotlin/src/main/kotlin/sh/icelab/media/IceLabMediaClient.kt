@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicReference
  * ```kotlin
  * val client = IceLabMediaClient(
  *     apiKey = System.getenv("ICELAB_API_KEY"),
- *     baseUrl = "https://api.raidzero.icu",
+ *     baseUrl = "https://api.icelab.sh",
  * )
  * ```
  *
@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 class IceLabMediaClient(
     private val apiKey: String,
-    baseUrl: String = "https://api.raidzero.icu",
+    baseUrl: String = "https://api.icelab.sh",
 ) : AutoCloseable {
 
     private val baseUrl = baseUrl.trimEnd('/')

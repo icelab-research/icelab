@@ -65,7 +65,7 @@ Define el token como variable de entorno y pásalo al cliente del SDK. Nunca sub
 import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
-  baseUrl: "https://api.raidzero.icu",
+  baseUrl: "https://api.icelab.sh",
   apiKey: process.env.ICELAB_API_KEY!,
 });
 ```
@@ -73,7 +73,7 @@ const client = new IceLabMedia({
 Si llamas a la API REST directamente, envía el token en la cabecera `X-API-Key`:
 
 ```sh
-curl https://api.raidzero.icu/api/v1/assets \
+curl https://api.icelab.sh/api/v1/assets \
   -H "X-API-Key: $ICELAB_API_KEY"
 ```
 

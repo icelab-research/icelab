@@ -146,7 +146,7 @@ private:
 class IceLabMedia {
 public:
     explicit IceLabMedia(std::string api_key,
-                          std::string base_url = "https://api.raidzero.icu")
+                          std::string base_url = "https://api.icelab.sh")
         : api_key_(std::move(api_key))
         , base_url_(std::move(base_url))
     {
