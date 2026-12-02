@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { SearchMatchType } from "@ice-lab/media";
+import type { MediaSearchType } from "@ice-lab/media";
 import { IceLabMedia } from "@ice-lab/media";
 import { config } from "../config.js";
 
@@ -19,7 +19,7 @@ export async function searchRoutes(app: FastifyInstance) {
   app.post<{
     Body: {
       query: string;
-      types?: SearchMatchType[];
+      types?: MediaSearchType[];
       asset_ids?: string[];
       threshold?: number;
       page?: number;
@@ -38,7 +38,7 @@ export async function searchRoutes(app: FastifyInstance) {
               type: "array",
               items: {
                 type: "string",
-                enum: ["visual", "conversation", "text_in_video"],
+                enum: ["video", "audio", "transcript"],
               },
             },
             asset_ids: { type: "array", items: { type: "string" } },

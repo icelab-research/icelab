@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { IceLabMedia } from "@ice-lab/media";
 import { config } from "../config.js";
@@ -35,6 +36,7 @@ export async function ingestRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const resp = await client.ingest({
         source: "url",
+        asset_id: randomUUID(),
         url: req.body.url,
         media_type: req.body.media_type,
       });
