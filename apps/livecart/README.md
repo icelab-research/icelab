@@ -25,7 +25,7 @@ cp .env.example .env
 | Variable            | Required | Description                             |
 | ------------------- | -------- | --------------------------------------- |
 | `ICELAB_API_KEY`  | yes      | Your API key                            |
-| `ICELAB_BASE_URL` | no       | Defaults to `https://api.raidzero.icu`  |
+| `ICELAB_BASE_URL` | no       | Defaults to `https://api.icelab.sh`  |
 | `SAMPLE_MEDIA_URL`  | no       | Fallback URL when `-urls` is not passed |
 
 ## Run
@@ -78,7 +78,7 @@ import (
 )
 
 // create a client — safe for concurrent use, create once and reuse
-client := icelab.New("https://api.raidzero.icu", os.Getenv("ICELAB_API_KEY"))
+client := icelab.New("https://api.icelab.sh", os.Getenv("ICELAB_API_KEY"))
 
 // custom http.Client for retries or proxies
 client = icelab.NewWithHTTPClient(baseURL, apiKey, &http.Client{Timeout: 60 * time.Second})

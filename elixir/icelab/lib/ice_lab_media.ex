@@ -39,7 +39,7 @@ defmodule IceLabMedia do
 
   ## Options
 
-    - `:base_url` — API base URL; defaults to "https://api.raidzero.icu". A trailing `/` is removed.
+    - `:base_url` — API base URL; defaults to "https://api.icelab.sh". A trailing `/` is removed.
     - `:http_opts` — keyword list forwarded to Req for every request; defaults to `[]`.
 
   ## Examples
@@ -47,7 +47,7 @@ defmodule IceLabMedia do
       client = IceLabMedia.new("sk-my-api-key")
 
       client = IceLabMedia.new("sk-my-api-key",
-        base_url: "https://staging.api.raidzero.icu",
+        base_url: "https://staging.api.icelab.sh",
         http_opts: [receive_timeout: 10_000]
       )
   """
@@ -55,7 +55,7 @@ defmodule IceLabMedia do
   def new(api_key, opts \\ []) do
     base_url =
       opts
-      |> Keyword.get(:base_url, "https://api.raidzero.icu")
+      |> Keyword.get(:base_url, "https://api.icelab.sh")
       |> String.trim_trailing("/")
 
     %Client{

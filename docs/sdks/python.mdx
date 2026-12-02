@@ -21,7 +21,7 @@ import os
 from icelab import IceLabMedia
 
 client = IceLabMedia(
-    base_url="https://api.raidzero.icu",
+    base_url="https://api.icelab.sh",
     api_key=os.environ["ICELAB_API_KEY"],
 )
 ```
@@ -56,7 +56,7 @@ results = client.search(
 from icelab import AsyncIceLabMedia
 
 async with AsyncIceLabMedia(
-    base_url="https://api.raidzero.icu",
+    base_url="https://api.icelab.sh",
     api_key=os.environ["ICELAB_API_KEY"],
 ) as client:
     assets = await client.list_assets()

@@ -10,7 +10,7 @@
 //!
 //! #[tokio::main]
 //! async fn main() -> Result<(), Box<dyn std::error::Error>> {
-//!     let client = IceLabMedia::new("https://api.raidzero.icu", "your-api-key");
+//!     let client = IceLabMedia::new("https://api.icelab.sh", "your-api-key");
 //!
 //!     let ingest = client
 //!         .ingest(&IngestRequest::from_url_with_asset_id("video-1", "https://example.com/video.mp4"))

@@ -74,7 +74,7 @@ function toUploadBlob(
     : new Blob([bytes]);
 }
 
-const DEFAULT_BASE_URL = "https://api.raidzero.icu";
+const DEFAULT_BASE_URL = "https://api.icelab.sh";
 
 // reads ICELAB_BASE_URL from the environment when available (node / edge runtimes).
 // falls back to the production URL so browser bundles work without any config.
@@ -87,7 +87,7 @@ function resolveBaseUrl(explicit?: string): string {
 }
 
 export type IceLabMediaOptions = {
-  /** base URL of the media API. defaults to ICELAB_BASE_URL env var, then "https://api.raidzero.icu". */
+  /** base URL of the media API. defaults to ICELAB_BASE_URL env var, then "https://api.icelab.sh". */
   baseUrl?: string;
   /** API key sent as a bearer token */
   apiKey: string;

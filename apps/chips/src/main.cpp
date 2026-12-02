@@ -66,7 +66,7 @@ static std::string ms_to_time(uint64_t ms) {
  * @brief Command-line demo that ingests a media URL, waits for indexing to complete, and runs a search query against the ingested asset.
  *
  * Expects two positional arguments: a media URL and a quoted search query. Reads configuration from the
- * environment: `ICELAB_API_KEY` (required) and `ICELAB_BASE_URL` (optional, defaults to `https://api.raidzero.icu`).
+ * environment: `ICELAB_API_KEY` (required) and `ICELAB_BASE_URL` (optional, defaults to `https://api.icelab.sh`).
  *
  * @param argc Number of command-line arguments.
  * @param argv Command-line arguments; argv[1] is the media URL and argv[2] is the search query.
@@ -82,7 +82,7 @@ int main(int argc, char* argv[]) {
     std::string query     = argv[2];
 
     const std::string api_key  = env_required("ICELAB_API_KEY");
-    const std::string base_url = env_optional("ICELAB_BASE_URL", "https://api.raidzero.icu");
+    const std::string base_url = env_optional("ICELAB_BASE_URL", "https://api.icelab.sh");
 
     IceLabMedia client(api_key, base_url);
 

@@ -38,7 +38,7 @@ import sh.icelab.media.IceLabMediaClient
 suspend fun main() {
     val client = IceLabMediaClient(
         apiKey = System.getenv("ICELAB_API_KEY"),
-        baseUrl = "https://api.raidzero.icu",
+        baseUrl = "https://api.icelab.sh",
     )
 
     try {

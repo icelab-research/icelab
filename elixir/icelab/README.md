@@ -64,7 +64,7 @@ usage example for the package.
 
 ```elixir
 client = IceLabMedia.new("sk-...",
-  base_url: "https://staging.api.raidzero.icu",
+  base_url: "https://staging.api.icelab.sh",
   http_opts: [receive_timeout: 10_000]
 )
 ```

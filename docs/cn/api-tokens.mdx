@@ -65,7 +65,7 @@ API 令牌用于对发往 `/api/v1/*` 的每个请求进行身份验证 —— �
 import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
-  baseUrl: "https://api.raidzero.icu",
+  baseUrl: "https://api.icelab.sh",
   apiKey: process.env.ICELAB_API_KEY!,
 });
 ```
@@ -73,7 +73,7 @@ const client = new IceLabMedia({
 如果你直接调用 REST API,请在 `X-API-Key` 请求头中传入令牌:
 
 ```sh
-curl https://api.raidzero.icu/api/v1/assets \
+curl https://api.icelab.sh/api/v1/assets \
   -H "X-API-Key: $ICELAB_API_KEY"
 ```
 

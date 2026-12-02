@@ -15,7 +15,7 @@ public class Config {
      * Creates and configures an IceLabMediaClient bean from environment variables.
      *
      * <p>Reads the environment variable {@code ICELAB_API_KEY} and fails fast if it is missing or blank.
-     * If {@code ICELAB_BASE_URL} is missing or blank, the client is configured to use {@code https://api.raidzero.icu}.</p>
+     * If {@code ICELAB_BASE_URL} is missing or blank, the client is configured to use {@code https://api.icelab.sh}.</p>
      *
      * @return an IceLabMediaClient configured with the resolved API key and base URL
      * @throws IllegalStateException if {@code ICELAB_API_KEY} is missing or blank
@@ -29,7 +29,7 @@ public class Config {
 
         String baseUrl = System.getenv("ICELAB_BASE_URL");
         if (baseUrl == null || baseUrl.isBlank()) {
-            baseUrl = "https://api.raidzero.icu";
+            baseUrl = "https://api.icelab.sh";
         }
 
         return new IceLabMediaClient.Builder()

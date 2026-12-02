@@ -32,7 +32,7 @@ fn is_retryable_alert_error(error: &IceLabMediaError) -> bool {
 ///
 /// ```no_run
 /// # use icelab_media::IceLabMedia;
-/// let client = IceLabMedia::new("https://api.raidzero.icu", "your-api-key");
+/// let client = IceLabMedia::new("https://api.icelab.sh", "your-api-key");
 /// ```
 #[derive(Clone, Debug)]
 pub struct IceLabMedia {

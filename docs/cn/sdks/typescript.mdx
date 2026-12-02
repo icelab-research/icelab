@@ -50,7 +50,7 @@ bun install @ice-lab/media@latest
 import { IceLabMedia } from "@ice-lab/media";
 
 const client = new IceLabMedia({
-  baseUrl: "https://api.raidzero.icu",
+  baseUrl: "https://api.icelab.sh",
   apiKey: process.env.ICELAB_API_KEY!,
   timeoutMs: 30_000,
 });
@@ -347,7 +347,7 @@ type SearchResponse = {
       "start_ms": 42000,
       "end_ms": 58000,
       "match_type": "transcript",
-      "thumbnail_url": "https://api.raidzero.icu/assets/video_123/thumb.jpg"
+      "thumbnail_url": "https://api.icelab.sh/assets/video_123/thumb.jpg"
     }
   ],
   "page_info": {

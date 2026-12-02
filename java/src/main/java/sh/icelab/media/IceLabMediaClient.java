@@ -25,7 +25,7 @@ import java.util.function.Consumer;
  * <pre>{@code
  * IceLabMediaClient client = new IceLabMediaClient.Builder()
  *     .apiKey(System.getenv("ICELAB_API_KEY"))
- *     .baseUrl("https://api.raidzero.icu")
+ *     .baseUrl("https://api.icelab.sh")
  *     .build();
  * }</pre>
  */
@@ -590,7 +590,7 @@ public class IceLabMediaClient {
 
     public static class Builder {
         private String apiKey;
-        private String baseUrl = "https://api.raidzero.icu";
+        private String baseUrl = "https://api.icelab.sh";
 
         /**
  * Sets the API key used for bearer authentication.
@@ -602,7 +602,7 @@ public Builder apiKey(String apiKey)   { this.apiKey = apiKey; return this; }
         /**
  * Sets the API base URL the client will use.
  *
- * The URL should be a full URL including scheme (for example, "https://api.raidzero.icu"); trailing slashes will be normalized by the client constructor.
+ * The URL should be a full URL including scheme (for example, "https://api.icelab.sh"); trailing slashes will be normalized by the client constructor.
  *
  * @param baseUrl the base URL for API requests
  * @return this builder

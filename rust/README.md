@@ -29,7 +29,7 @@ use icelab_media::{
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = IceLabMedia::new(
-        "https://api.raidzero.icu",
+        "https://api.icelab.sh",
         std::env::var("ICELAB_API_KEY")?,
     );
 
