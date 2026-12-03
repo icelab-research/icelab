@@ -34,6 +34,12 @@ copy `.env.example` to `.env` and configure the API key as documented there.
 
 The [C++ helper](cpp) is source-only.
 
+## Raidzero telemetry SDK
+
+| language | SDK | installation |
+| --- | --- | --- |
+| Go | [Raidzero Go SDK](raidzero/go): CPU profiles and CPU-utilization metrics over OTLP | [Installation guide](raidzero/go/README.md) |
+
 ## Example apps
 
 Start with the full examples index in [`apps/EXAMPLES.md`](apps/EXAMPLES.md).
