@@ -478,6 +478,7 @@ Known API error codes include:
 - `unsupported_format`
 - `file_too_large`
 - `provider_unavailable`
+- `service_unavailable`
 - `unauthorized`
 - `not_found`
 - `rate_limited`

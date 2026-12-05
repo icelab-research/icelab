@@ -48,7 +48,7 @@ export type PageInfo = {
 export type IngestBase = {
   /** customer-provided unique id for correlating this asset */
   asset_id: string;
-  /** logical group for this asset. the backend maps this to a provider index. */
+  /** logical group for this asset. search can be scoped to it. */
   asset_class?: string;
   media_kind?: MediaType;
   /** @deprecated use media_kind */
@@ -291,6 +291,7 @@ export type ApiErrorCode =
   | "unsupported_format"
   | "file_too_large"
   | "provider_unavailable"
+  | "service_unavailable"
   | "unauthorized"
   | "not_found"
   | "rate_limited"
