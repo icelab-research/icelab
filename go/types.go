@@ -166,6 +166,7 @@ type Task struct {
 // ── search ────────────────────────────────────────────────────────────────
 
 type SearchRequest struct {
+	RunIDs     []string `json:"run_ids,omitempty"`
 	Query      string   `json:"query"`
 	Types      []string `json:"types,omitempty"` // "visual" | "conversation" | "text_in_video"
 	AssetIDs   []string `json:"asset_ids,omitempty"`
@@ -178,6 +179,7 @@ type SearchRequest struct {
 }
 
 type SearchResult struct {
+	RunID        string  `json:"run_id,omitempty"`
 	DocumentID   string  `json:"document_id"`
 	AssetID      string  `json:"asset_id,omitempty"`
 	AssetClass   string  `json:"asset_class,omitempty"`

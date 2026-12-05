@@ -379,6 +379,8 @@ pub struct Task {
 /// use `SearchRequest::new(query)` then chain optional setters.
 #[derive(Debug, Clone, Serialize)]
 pub struct SearchRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run_ids: Option<Vec<String>>,
     pub query: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub types: Option<Vec<SearchType>>,
@@ -417,6 +419,7 @@ impl SearchRequest {
     /// ```
     pub fn new(query: impl Into<String>) -> Self {
         Self {
+            run_ids: None,
             query: query.into(),
             types: None,
             asset_ids: None,
@@ -427,6 +430,12 @@ impl SearchRequest {
             page: None,
             limit: None,
         }
+    }
+
+    /// select retained indexing runs; unset searches every published run in scope.
+    pub fn run_ids(mut self, run_ids: Vec<String>) -> Self {
+        self.run_ids = Some(run_ids);
+        self
     }
 
     /// Set which search modalities the request should match.
@@ -526,6 +535,7 @@ impl SearchRequest {
 /// a single search hit.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SearchResult {
+    pub run_id: Option<String>,
     pub document_id: String,
     #[serde(default, deserialize_with = "deserialize_nullable_string")]
     pub asset_id: String,

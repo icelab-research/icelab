@@ -138,6 +138,7 @@ export type ListAssetClassesResponse = {
 // ─── search ──────────────────────────────────────────────────────────────────
 
 export type SearchRequest = {
+  run_ids?: string[];
   query: string;
   types?: MediaSearchType[];
   asset_ids?: string[];
@@ -164,6 +165,7 @@ export type SearchResultText = SearchResult & {
 };
 
 export type SearchResult = {
+  run_id?: string;
   document_id: string;
   asset_id?: string;
   asset_class?: string;

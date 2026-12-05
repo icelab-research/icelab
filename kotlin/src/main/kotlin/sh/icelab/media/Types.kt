@@ -237,6 +237,7 @@ data class SearchRequest(
     val threshold: Float? = null,
     val page: Int? = null,
     val limit: Int? = null,
+    @SerialName("run_ids") val runIds: List<String>? = null,
 )
 
 @Serializable
@@ -252,6 +253,7 @@ data class SearchResult(
     val text: String? = null,
     @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
     @SerialName("clip_url")      val clipUrl: String? = null,
+    @SerialName("run_id")        val runId: String? = null,
 )
 
 @Serializable
