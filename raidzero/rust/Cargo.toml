@@ -1,0 +1,35 @@
+[package]
+name = "raidzero-otel"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT"
+publish = false
+description = "OpenTelemetry SDK for Raidzero: traces, metrics, logs, and external AI/GPU usage telemetry"
+repository = "https://github.com/icelab-research/icelab"
+keywords = ["opentelemetry", "otlp", "observability", "tracing", "raidzero"]
+categories = ["development-tools::debugging", "asynchronous"]
+
+[dependencies]
+async-trait = "0.1"
+bytes = "1"
+http = "1"
+opentelemetry = { version = "0.28", features = ["trace", "metrics", "logs"] }
+opentelemetry-appender-tracing = "0.28"
+opentelemetry-http = "0.28"
+opentelemetry-otlp = { version = "0.28", default-features = false, features = ["http-proto", "reqwest-rustls", "trace", "metrics", "logs"] }
+opentelemetry_sdk = { version = "0.28", features = ["rt-tokio", "trace", "metrics", "logs"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "gzip"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt"] }
+tracing = "0.1"
+tracing-opentelemetry = "0.29"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "registry", "fmt"] }
+url = "2"
+
+[dev-dependencies]
+axum = "0.7"
+flate2 = "1"
+opentelemetry-proto = { version = "0.28", default-features = false, features = ["gen-tonic-messages", "trace", "logs", "metrics"] }
+prost = "0.13"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
