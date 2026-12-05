@@ -178,16 +178,17 @@ type SearchRequest struct {
 }
 
 type SearchResult struct {
-	DocumentID        string  `json:"document_id"`
-	AssetID           string  `json:"asset_id,omitempty"`
-	AssetClass        string  `json:"asset_class,omitempty"`
-	TwelveLabsMediaID string  `json:"twelvelabs_media_id,omitempty"`
-	Score             float64 `json:"score"`
-	StartMs           int64   `json:"start_ms"`
-	EndMs             int64   `json:"end_ms"`
-	MatchType         string  `json:"match_type"`
-	Text              string  `json:"text,omitempty"`
-	ThumbnailURL      string  `json:"thumbnail_url,omitempty"`
+	DocumentID   string  `json:"document_id"`
+	AssetID      string  `json:"asset_id,omitempty"`
+	AssetClass   string  `json:"asset_class,omitempty"`
+	ProjectID    string  `json:"project_id,omitempty"`
+	Score        float64 `json:"score"`
+	StartMs      int64   `json:"start_ms"`
+	EndMs        int64   `json:"end_ms"`
+	MatchType    string  `json:"match_type"`
+	Text         string  `json:"text,omitempty"`
+	ThumbnailURL string  `json:"thumbnail_url,omitempty"`
+	ClipURL      string  `json:"clip_url,omitempty"`
 }
 
 type SearchResponse struct {

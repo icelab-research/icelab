@@ -244,13 +244,14 @@ data class SearchResult(
     @SerialName("document_id")   val documentId: String,
     @SerialName("asset_id")      val assetId: String? = null,
     @SerialName("asset_class")   val assetClass: String? = null,
-    @SerialName("twelvelabs_media_id") val twelveLabsMediaId: String? = null,
+    @SerialName("project_id")    val projectId: String? = null,
     val score: Float,
     @SerialName("start_ms")      val startMs: Long,
     @SerialName("end_ms")        val endMs: Long,
     @SerialName("match_type")    val matchType: SearchMatchType,
     val text: String? = null,
     @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
+    @SerialName("clip_url")      val clipUrl: String? = null,
 )
 
 @Serializable

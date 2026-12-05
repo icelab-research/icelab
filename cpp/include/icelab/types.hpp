@@ -258,7 +258,6 @@ struct SearchResult {
     std::string document_id;
     std::string asset_id;
     std::optional<std::string> asset_class;
-    std::optional<std::string> twelvelabs_media_id;
     std::optional<double> score;
     std::optional<double> start_ms;
     std::optional<double> end_ms;
@@ -266,13 +265,15 @@ struct SearchResult {
     std::optional<std::string> text;
     std::optional<std::string> transcript_snippet;
     nlohmann::json metadata;  // full result preserved for unknown fields
+    std::optional<std::string> project_id;
+    std::optional<std::string> clip_url;
 };
 
 inline void from_json(const nlohmann::json& j, SearchResult& r) {
     j.at("document_id").get_to(r.document_id);
     if (j.contains("asset_id")           && !j["asset_id"].is_null())           r.asset_id           = j["asset_id"].get<std::string>();
     if (j.contains("asset_class")        && !j["asset_class"].is_null())        r.asset_class        = j["asset_class"].get<std::string>();
-    if (j.contains("twelvelabs_media_id") && !j["twelvelabs_media_id"].is_null()) r.twelvelabs_media_id = j["twelvelabs_media_id"].get<std::string>();
+    if (j.contains("project_id")         && !j["project_id"].is_null())         r.project_id         = j["project_id"].get<std::string>();
     if (j.contains("score")              && !j["score"].is_null())              r.score              = j["score"].get<double>();
     if (j.contains("start_ms")           && !j["start_ms"].is_null())           r.start_ms           = j["start_ms"].get<double>();
     if (j.contains("end_ms")             && !j["end_ms"].is_null())             r.end_ms             = j["end_ms"].get<double>();
@@ -283,6 +284,7 @@ inline void from_json(const nlohmann::json& j, SearchResult& r) {
     } else if (j.contains("transcript_snippet") && !j["transcript_snippet"].is_null()) {
         r.transcript_snippet = j["transcript_snippet"].get<std::string>();
     }
+    if (j.contains("clip_url")           && !j["clip_url"].is_null())           r.clip_url           = j["clip_url"].get<std::string>();
     r.metadata = j;
 }
 

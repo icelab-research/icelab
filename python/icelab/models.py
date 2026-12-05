@@ -214,9 +214,10 @@ class SearchResult:
     match_type: MediaSearchType
     asset_id: Optional[str] = None
     asset_class: Optional[str] = None
-    twelvelabs_media_id: Optional[str] = None
     text: Optional[str] = None
     thumbnail_url: Optional[str] = None
+    project_id: Optional[str] = None
+    clip_url: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SearchResult":
@@ -225,13 +226,14 @@ class SearchResult:
             document_id=d["document_id"],
             asset_id=d.get("asset_id"),
             asset_class=d.get("asset_class"),
-            twelvelabs_media_id=d.get("twelvelabs_media_id"),
+            project_id=d.get("project_id"),
             score=d["score"],
             start_ms=d["start_ms"],
             end_ms=d["end_ms"],
             match_type=cast(MediaSearchType, d["match_type"]),
             text=d.get("text"),
             thumbnail_url=d.get("thumbnail_url"),
+            clip_url=d.get("clip_url"),
         )
 
 

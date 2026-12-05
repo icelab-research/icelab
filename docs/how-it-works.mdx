@@ -16,6 +16,8 @@ await client.ingest({
 });
 ```
 
+Large files are uploaded in parts, subject to storage and indexing size limits.
+
 ## Asset classes define search scope
 
 `asset_class` is how you draw the boundary around what gets searched together. For most products, it maps to the entity your customers think in terms of:
