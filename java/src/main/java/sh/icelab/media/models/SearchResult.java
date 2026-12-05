@@ -3,6 +3,7 @@ package sh.icelab.media.models;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class SearchResult {
+    @JsonProperty("run_id") private String runId;
 
     @JsonProperty("document_id")   private String documentId;
     @JsonProperty("asset_id")      private String assetId;
@@ -16,6 +17,7 @@ public class SearchResult {
     @JsonProperty("thumbnail_url") private String thumbnailUrl;
     @JsonProperty("clip_url")      private String clipUrl;
 
+    public String getRunId() { return runId; }
     public String getDocumentId()   { return documentId; }
     public String getAssetId()      { return assetId; }
     public String getAssetClass()   { return assetClass; }

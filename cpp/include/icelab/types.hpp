@@ -234,6 +234,7 @@ struct SearchRequest {
     std::optional<double> threshold;           // 0.0–1.0; higher = fewer, more confident
     int page  = 1;
     int limit = 20;
+    std::vector<std::string> run_ids;
 };
 
 inline nlohmann::json to_json(const SearchRequest& req) {
@@ -249,6 +250,7 @@ inline nlohmann::json to_json(const SearchRequest& req) {
     if (req.prefix)              j["prefix"]      = *req.prefix;
     if (!req.asset_ids.empty())  j["asset_ids"]   = req.asset_ids;
     if (req.threshold)           j["threshold"]   = *req.threshold;
+    if (!req.run_ids.empty()) j["run_ids"] = req.run_ids;
     j["page"]  = req.page;
     j["limit"] = req.limit;
     return j;
@@ -267,6 +269,7 @@ struct SearchResult {
     nlohmann::json metadata;  // full result preserved for unknown fields
     std::optional<std::string> project_id;
     std::optional<std::string> clip_url;
+    std::optional<std::string> run_id;
 };
 
 inline void from_json(const nlohmann::json& j, SearchResult& r) {
@@ -285,6 +288,7 @@ inline void from_json(const nlohmann::json& j, SearchResult& r) {
         r.transcript_snippet = j["transcript_snippet"].get<std::string>();
     }
     if (j.contains("clip_url")           && !j["clip_url"].is_null())           r.clip_url           = j["clip_url"].get<std::string>();
+    if (j.contains("run_id")             && !j["run_id"].is_null())             r.run_id             = j["run_id"].get<std::string>();
     r.metadata = j;
 }
 

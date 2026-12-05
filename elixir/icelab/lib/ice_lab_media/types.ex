@@ -125,6 +125,7 @@ defmodule IceLabMedia.Types do
           required(:query) => String.t(),
           optional(:types) => [match_type()],
           optional(:asset_ids) => [String.t()],
+          optional(:run_ids) => [String.t()],
           optional(:asset_class) => String.t(),
           optional(:project_id) => String.t(),
           optional(:prefix) => String.t(),
@@ -135,6 +136,7 @@ defmodule IceLabMedia.Types do
 
   @typedoc "a single match returned by the search endpoint"
   @type search_result :: %{
+          optional(:run_id) => String.t() | nil,
           document_id: String.t(),
           asset_id: String.t() | nil,
           asset_class: String.t() | nil,

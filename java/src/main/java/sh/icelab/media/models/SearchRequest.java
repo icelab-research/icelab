@@ -8,6 +8,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class SearchRequest {
 
+    @JsonProperty("run_ids") private final List<String> runIds;
     private final String query;
     private final List<String> types;
     @JsonProperty("asset_ids")
@@ -20,6 +21,7 @@ public class SearchRequest {
     private final Integer limit;
 
     private SearchRequest(Builder builder) {
+        this.runIds = builder.runIds;
         this.query     = builder.query;
         this.types     = builder.types;
         this.assetIds  = builder.assetIds;
@@ -31,6 +33,7 @@ public class SearchRequest {
         this.limit     = builder.limit;
     }
 
+    public List<String> getRunIds() { return runIds; }
     public String getQuery()          { return query; }
     public List<String> getTypes()    { return types; }
     public List<String> getAssetIds() { return assetIds; }
@@ -44,6 +47,7 @@ public class SearchRequest {
     public static Builder query(String query) { return new Builder(query); }
 
     public static class Builder {
+        private List<String> runIds;
         private final String query;
         private List<String> types;
         private List<String> assetIds;
@@ -56,6 +60,7 @@ public class SearchRequest {
 
         private Builder(String query) { this.query = query; }
 
+        public Builder runIds(List<String> runIds) { this.runIds = runIds; return this; }
         public Builder types(List<String> types)        { this.types = types; return this; }
         public Builder assetIds(List<String> assetIds)  { this.assetIds = assetIds; return this; }
         public Builder assetClass(String assetClass)     { this.assetClass = assetClass; return this; }

@@ -82,6 +82,7 @@ class ListAssetsParams(TypedDict, total=False):
 
 
 class _SearchOptional(TypedDict, total=False):
+    run_ids: List[str]
     types: List[MediaSearchType]
     asset_ids: List[str]
     asset_class: str
@@ -218,11 +219,13 @@ class SearchResult:
     thumbnail_url: Optional[str] = None
     project_id: Optional[str] = None
     clip_url: Optional[str] = None
+    run_id: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SearchResult":
         """build one search result from the api response."""
         return cls(
+            run_id=d.get("run_id"),
             document_id=d["document_id"],
             asset_id=d.get("asset_id"),
             asset_class=d.get("asset_class"),
