@@ -138,14 +138,15 @@ defmodule IceLabMedia.Types do
           document_id: String.t(),
           asset_id: String.t() | nil,
           asset_class: String.t() | nil,
-          twelvelabs_media_id: String.t() | nil,
+          project_id: String.t() | nil,
           score: float(),
           start_ms: non_neg_integer(),
           end_ms: non_neg_integer(),
           # "visual" | "conversation" | "text_in_video"
           match_type: String.t(),
           text: String.t() | nil,
-          thumbnail_url: String.t() | nil
+          thumbnail_url: String.t() | nil,
+          clip_url: String.t() | nil
         }
 
   @typedoc "response from `POST /api/v1/search`"

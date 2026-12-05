@@ -30,6 +30,8 @@ await client.ingest({
 });
 ```
 
+Les gros fichiers sont envoyés en plusieurs parties, dans la limite des tailles maximales de stockage et d'indexation.
+
 ## 2. Les classes d'actifs définissent la portée de recherche
 
 `asset_class` est la primitive publique de regroupement. Utilisez-la pour la frontière qui

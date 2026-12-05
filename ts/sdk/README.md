@@ -138,8 +138,8 @@ Common fields:
 | `media_kind`      |       no | `"video"` or `"audio"`.                                                                                                                                                        |
 | `types`           |       no | Surfaces to index: `"video"`, `"audio"`, `"transcript"`.                                                                                                                       |
 | `metadata`        |       no | Flat key/value metadata for your own correlation.                                                                                                                              |
-| `prefix`          |       no | Knowledge-bank namespace. Routes the asset through the native transcript pipeline (whisper + local embeddings). Must be 1–128 chars, letters/numbers/hyphens/underscores only. |
-| `transcript_only` |       no | When `true`, skips TwelveLabs entirely and uses the native pipeline. Requires `prefix`.                                                                                        |
+| `prefix`          |       no | Knowledge-bank namespace for prefix-scoped transcript indexing. Must be 1–128 chars, letters/numbers/hyphens/underscores only. |
+| `transcript_only` |       no | When `true`, skips video indexing and indexes transcripts only under `prefix`. Requires `prefix`.                               |
 
 Source-specific fields:
 
@@ -193,11 +193,12 @@ const ingest = await client.ingest({
 });
 ```
 
-### Native Transcript Pipeline
+### Prefix-Scoped Transcript Indexing
 
 When `prefix` is set (and optionally `transcript_only: true`), the asset is
-routed through the local whisper + embedding pipeline instead of TwelveLabs. All
-assets under the same prefix share a Qdrant collection scoped to your org.
+indexed into a prefix-scoped transcript index for your organization. Searches
+with that `prefix` return matching transcript segments in each result's `text`
+field.
 
 ```ts
 const ingest = await client.ingest({
@@ -314,7 +315,7 @@ const search = await client.search({
 | `asset_ids`   |       no | Restrict search to specific customer asset ids.                                                                                                |
 | `asset_class` |       no | Restrict search to one logical group. Recommended for customer-scoped search.                                                                  |
 | `scope`       |       no | Set to `"all"` only when intentionally searching across every asset.                                                                           |
-| `prefix`      |       no | Search the native Qdrant collection for this prefix instead of TwelveLabs. Results include a `text` field with the matched transcript segment. |
+| `prefix`      |       no | Search the transcript index for this prefix instead of the video index. Results include a `text` field with the matched transcript segment. |
 | `threshold`   |       no | Minimum match score from `0.0` to `1.0`. Defaults to the API default.                                                                          |
 | `page`        |       no | Page number.                                                                                                                                   |
 | `limit`       |       no | Max results per page.                                                                                                                          |

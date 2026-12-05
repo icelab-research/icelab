@@ -61,15 +61,14 @@ export type IngestBase = {
   file_last_modified_ms?: number;
   types?: MediaSearchType[];
   /**
-   * knowledge-bank namespace. when set, routes the asset through the native
-   * transcript pipeline (whisper + local embeddings) instead of TwelveLabs.
+   * knowledge-bank namespace for prefix-scoped transcript indexing.
    * must be 1–128 chars, letters/numbers/hyphens/underscores only.
-   * all assets under a prefix share a qdrant collection scoped to your org.
+   * assets under the same prefix share an organization-scoped transcript index.
    */
   prefix?: string;
   /**
-   * when true, skips TwelveLabs entirely and uses the local whisper + embedding
-   * pipeline. requires `prefix` to be set.
+   * when true, skips video indexing and indexes transcripts only under `prefix`.
+   * requires `prefix` to be set.
    */
   transcript_only?: boolean;
 };
@@ -152,8 +151,8 @@ export type SearchRequest = {
   /** max 50 */
   limit?: number;
   /**
-   * when set, searches the native qdrant collection for this prefix instead
-   * of TwelveLabs. results include a `text` field with the matched transcript
+   * when set, searches the transcript index for this prefix instead of the
+   * video index. results include a `text` field with the matched transcript
    * segment. requires assets ingested with the same prefix.
    */
   prefix?: string;
@@ -168,13 +167,14 @@ export type SearchResult = {
   document_id: string;
   asset_id?: string;
   asset_class?: string;
-  twelvelabs_media_id?: string;
+  project_id?: string | null;
   score: number;
   start_ms: number;
   end_ms: number;
   match_type: SearchMatchType;
   text?: string;
   thumbnail_url?: string;
+  clip_url?: string;
 };
 
 export type SearchResponse = {

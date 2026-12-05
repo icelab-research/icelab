@@ -530,7 +530,8 @@ pub struct SearchResult {
     #[serde(default, deserialize_with = "deserialize_nullable_string")]
     pub asset_id: String,
     pub asset_class: Option<String>,
-    pub twelvelabs_media_id: Option<String>,
+    #[serde(default)]
+    pub project_id: Option<String>,
     /// similarity score, higher is better.
     pub score: f32,
     /// start of the matching segment in milliseconds.
@@ -540,6 +541,8 @@ pub struct SearchResult {
     pub match_type: SearchType,
     pub text: Option<String>,
     pub thumbnail_url: Option<String>,
+    #[serde(default)]
+    pub clip_url: Option<String>,
 }
 
 fn compatibility_asset_id(value: &str) -> String {
