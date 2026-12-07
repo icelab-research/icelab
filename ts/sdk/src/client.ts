@@ -24,6 +24,7 @@ import type {
   PrefixListResponse,
   SearchRequest,
   SearchResponse,
+  SearchStreamEvent,
   Task,
   UpdateMonitorRequest,
 } from "./types.js";
@@ -72,6 +73,87 @@ function toUploadBlob(
   return contentType !== undefined
     ? new Blob([bytes], { type: contentType })
     : new Blob([bytes]);
+}
+
+/** turns an error response body into the SDK's public error type. */
+function toApiError(json: unknown, status: number): IceLabMediaError {
+  const errBody = json as ApiErrorBody | undefined;
+  return new IceLabMediaError(
+    errBody?.error?.code ?? "provider_unavailable",
+    errBody?.error?.message ?? `request failed with status ${status}`,
+    status,
+  );
+}
+
+/**
+ * reads a `text/event-stream` body per the html spec: events end at a blank
+ * line, `data:` lines join with newlines, `:` lines are comments. lines end
+ * in \n or \r\n; a bare \r is not treated as a line end. an event cut off by
+ * EOF before its blank line is discarded rather than emitted as partial data.
+ */
+async function* parseServerSentEvents(
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<SearchStreamEvent> {
+  const decoder = new TextDecoder();
+  const reader = body.getReader();
+  let buffer = "";
+  let event = "message";
+  let data: string[] = [];
+  let finished = false;
+
+  const flush = (): SearchStreamEvent | undefined => {
+    if (data.length === 0) {
+      event = "message";
+      return undefined;
+    }
+    const text = data.join("\n");
+    let parsed: unknown = text;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // plain-text data stays a string
+    }
+    const out = { event, data: parsed };
+    event = "message";
+    data = [];
+    return out;
+  };
+
+  const take = function* (line: string): Generator<SearchStreamEvent> {
+    if (line === "") {
+      const out = flush();
+      if (out !== undefined) yield out;
+      return;
+    }
+    if (line.startsWith(":")) return;
+    const colon = line.indexOf(":");
+    const field = colon === -1 ? line : line.slice(0, colon);
+    let value = colon === -1 ? "" : line.slice(colon + 1);
+    if (value.startsWith(" ")) value = value.slice(1);
+    if (field === "event") event = value;
+    else if (field === "data") data.push(value);
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      // split on \n only and trim a trailing \r, so a \r\n torn across
+      // two chunks never reads as an extra blank line.
+      const lines = buffer.split("\n");
+      buffer = done ? "" : (lines.pop() ?? "");
+      for (const line of lines) yield* take(line.replace(/\r$/, ""));
+      if (done) {
+        finished = true;
+        break;
+      }
+    }
+  } finally {
+    if (!finished) {
+      await reader.cancel().catch(() => {});
+    }
+    reader.releaseLock();
+  }
 }
 
 const DEFAULT_BASE_URL = "https://api.icelab.sh";
@@ -134,6 +216,44 @@ export class IceLabMedia {
     initBody?: BodyInit,
     headers: Record<string, string> = {},
   ): Promise<T> {
+    const res = await this.send(method, path, body, initBody, headers);
+
+    // 204 — no body to parse
+    if (res.status === 204) {
+      return null as T;
+    }
+
+    // attempt to parse JSON regardless of status so we get the error payload
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch {
+      // non-JSON body on an error status
+      throw new IceLabMediaError(
+        "provider_unavailable",
+        `unexpected non-JSON response from server (HTTP ${res.status})`,
+        res.status,
+      );
+    }
+
+    if (!res.ok) {
+      throw toApiError(json, res.status);
+    }
+
+    return json as T;
+  }
+
+  /**
+   * executes a fetch with the client's auth and timeout. the timeout covers
+   * the wait for response headers, not reading the body.
+   */
+  private async send(
+    method: string,
+    path: string,
+    body?: unknown,
+    initBody?: BodyInit,
+    headers: Record<string, string> = {},
+  ): Promise<Response> {
     const url = `${this.baseUrl}${path}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -157,9 +277,8 @@ export class IceLabMedia {
       init.body = JSON.stringify(body);
     }
 
-    let res: Response;
     try {
-      res = await fetch(url, init);
+      return await fetch(url, init);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") {
         throw new IceLabMediaRequestTimeoutError(this.timeoutMs);
@@ -168,35 +287,6 @@ export class IceLabMedia {
     } finally {
       clearTimeout(timer);
     }
-
-    // 204 — no body to parse
-    if (res.status === 204) {
-      return null as T;
-    }
-
-    // attempt to parse JSON regardless of status so we get the error payload
-    let json: unknown;
-    try {
-      json = await res.json();
-    } catch {
-      // non-JSON body on an error status
-      throw new IceLabMediaError(
-        "provider_unavailable",
-        `unexpected non-JSON response from server (HTTP ${res.status})`,
-        res.status,
-      );
-    }
-
-    if (!res.ok) {
-      const errBody = json as ApiErrorBody;
-      throw new IceLabMediaError(
-        errBody?.error?.code ?? "provider_unavailable",
-        errBody?.error?.message ?? `request failed with status ${res.status}`,
-        res.status,
-      );
-    }
-
-    return json as T;
   }
 
   // ─── public methods ────────────────────────────────────────────────────────
@@ -374,7 +464,66 @@ export class IceLabMedia {
    * ```
    */
   async search(req: SearchRequest): Promise<SearchResponse> {
+    if (req.stream === true) {
+      throw new TypeError("search() returns JSON; use searchStream() for stream: true");
+    }
     return this.request<SearchResponse>("POST", "/api/v1/search", req);
+  }
+
+  /**
+   * run a search with `stream: true` and yield its server-sent events as they
+   * arrive: fast retrieval hits first, then any rerank or answer events the
+   * request opted into.
+   *
+   * @example
+   * ```ts
+   * for await (const { event, data } of client.searchStream({
+   *   query: "gripper drops the cup",
+   *   accuracy: "high",
+   *   answer: true,
+   * })) {
+   *   console.log(event, data);
+   * }
+   * ```
+   */
+  async *searchStream(
+    req: Omit<SearchRequest, "stream" | "export_format"> & {
+      export_format?: "json";
+    },
+  ): AsyncGenerator<SearchStreamEvent> {
+    if ((req as SearchRequest).export_format === "lerobot_jsonl") {
+      throw new TypeError(
+        'searchStream() does not emit export_jsonl; use search() for export_format: "lerobot_jsonl"',
+      );
+    }
+    const res = await this.send(
+      "POST",
+      "/api/v1/search",
+      { ...req, stream: true },
+      undefined,
+      { Accept: "text/event-stream" },
+    );
+    if (!res.ok) {
+      let json: unknown;
+      try {
+        json = await res.json();
+      } catch {
+        json = undefined;
+      }
+      throw toApiError(json, res.status);
+    }
+    // a json or html 200 would parse as zero events, so refuse it outright.
+    const contentType = res.headers.get("content-type");
+    if (!contentType?.toLowerCase().includes("text/event-stream")) {
+      await res.body?.cancel();
+      throw new IceLabMediaError(
+        "invalid_stream_response",
+        `expected a text/event-stream response from /api/v1/search, got ${contentType ?? "no content-type"}`,
+        res.status,
+      );
+    }
+    if (res.body === null) return;
+    yield* parseServerSentEvents(res.body);
   }
 
   /**

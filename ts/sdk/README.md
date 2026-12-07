@@ -310,7 +310,7 @@ const search = await client.search({
 
 | Field         | Required | Description                                                                                                                                    |
 | ------------- | -------: | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `query`       |      yes | Natural-language search query.                                                                                                                 |
+| `query`       |       no | Natural-language search query (required unless `image_url`, `image_b64`, or `clip_ref` is set).                                                |
 | `types`       |       no | Which surfaces to search: `"video"`, `"audio"`, `"transcript"`.                                                                                |
 | `asset_ids`   |       no | Restrict search to specific customer asset ids.                                                                                                |
 | `asset_class` |       no | Restrict search to one logical group. Recommended for customer-scoped search.                                                                  |
@@ -319,6 +319,31 @@ const search = await client.search({
 | `threshold`   |       no | Minimum match score from `0.0` to `1.0`. Defaults to the API default.                                                                          |
 | `page`        |       no | Page number.                                                                                                                                   |
 | `limit`       |       no | Max results per page.                                                                                                                          |
+| `image_url` / `image_b64` | no | Search with an image, by url or as base64 bytes. Combines with `query` when both are set. |
+| `clip_ref`    |       no | `{ video_id, start_ms, end_ms }`: find moments like this clip of an indexed asset (`video_id` is the source result's `document_id`). |
+| `feedback`    |       no | `{ positive_ids?, negative_ids? }`: `clip_id` or `document_id` values from earlier results marked relevant or not; the search moves toward the positives. |
+| `accuracy`    |       no | `"fast"` (default) or `"high"`, which adds a slower rerank pass. |
+| `answer`      |       no | When `true`, the response includes a `grounded_answer` with cited moments. |
+| `group_by_episode` | no | Keep the best hit per episode and return similar hits as `clusters`. |
+| `exclude_source_episode` | no | With `clip_ref`, leave out hits from the clip's own episode. |
+| `export_format` | no | `"json"` (default) or `"lerobot_jsonl"`. |
+| `stream`      |       no | Use `searchStream()` instead; `search()` rejects `stream: true`. |
+
+These newer fields are additive: a request without them behaves exactly as before, and the API leaves the matching response fields (`heatbar`, `provenance` and `deep_links` per result, `clusters` and `grounded_answer` on the response) out when they don't apply.
+
+### Streaming Search
+
+`searchStream(request)` sends `stream: true` and yields the server-sent events as they arrive: fast retrieval hits first, then rerank or answer events when `accuracy: "high"` or `answer: true` asked for them. Each event is `{ event, data }`, with `data` parsed as JSON when it is JSON.
+
+```ts
+for await (const { event, data } of client.searchStream({
+  query: "gripper drops the cup",
+  accuracy: "high",
+  answer: true,
+})) {
+  console.log(event, data);
+}
+```
 
 ### Search By Asset Class
 
