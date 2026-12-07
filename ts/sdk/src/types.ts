@@ -139,7 +139,8 @@ export type ListAssetClassesResponse = {
 
 export type SearchRequest = {
   run_ids?: string[];
-  query: string;
+  /** natural-language query. optional when `image_url`, `image_b64`, or `clip_ref` is set. */
+  query?: string;
   types?: MediaSearchType[];
   asset_ids?: string[];
   project_id?: string;
@@ -157,6 +158,96 @@ export type SearchRequest = {
    * segment. requires assets ingested with the same prefix.
    */
   prefix?: string;
+  /** search by image: a url the API can fetch. combines with `query` when both are set. */
+  image_url?: string;
+  /** search by image: raw base64 bytes, no `data:` prefix. */
+  image_b64?: string;
+  /** search for moments like this clip of an indexed asset. */
+  clip_ref?: SearchClipRef;
+  /** thumbs up / down on earlier results; the API nudges the query toward the positives. */
+  feedback?: SearchFeedback;
+  /** "high" adds an opt-in rerank pass after retrieval. default "fast". */
+  accuracy?: SearchAccuracy;
+  /** when true, the response carries a cited `grounded_answer`. */
+  answer?: boolean;
+  /**
+   * when true, the API replies with server-sent events instead of JSON.
+   * `search()` refuses it; use `searchStream()`.
+   */
+  stream?: boolean;
+  /** keep the best hit per episode (robotics datasets) and cluster similar failures. */
+  group_by_episode?: boolean;
+  /** with `clip_ref`, leave out hits from the clip's own episode. */
+  exclude_source_episode?: boolean;
+  /** "lerobot_jsonl" shapes results as training-slice selections. default "json". */
+  export_format?: SearchExportFormat;
+};
+
+export type SearchClipRef = {
+  video_id: string;
+  start_ms: number;
+  end_ms: number;
+  exclude_source_episode?: boolean;
+};
+
+export type SearchFeedback = {
+  /** clip or document ids marked relevant */
+  positive_ids?: string[];
+  /** clip or document ids marked irrelevant */
+  negative_ids?: string[];
+};
+
+export type SearchAccuracy = "fast" | "high";
+export type SearchExportFormat = "json" | "lerobot_jsonl";
+
+export type OcrBoundingBox = {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+/** why a moment matched, matching `media::timeline_search::MatchProvenance`. */
+export type SearchProvenance =
+  | { source: "visual" }
+  | { source: "speech"; snippet: string }
+  | { source: "screen_text"; snippet: string; bboxes?: OcrBoundingBox[] }
+  | { source: "telemetry"; signal: string };
+
+export type SearchDeepLinks = {
+  /** hls / playback url with `#t=` seek fragment */
+  hls_seek_url: string;
+  sprite_vtt_url?: string;
+  foxglove_url?: string;
+  rerun_url?: string;
+};
+
+/** a group of visually similar clips, matching `media::timeline_search::FailureCluster`. */
+export type SearchCluster = {
+  cluster_id: number;
+  medoid_clip_id: string;
+  member_clip_ids: string[];
+  cohesion: number;
+};
+
+/** citation-verified grounded answer, matching `media::timeline_search::GroundedAnswer`. */
+export type GroundedAnswer = {
+  text: string;
+  /** valid 1-based evidence numbers cited by the answer */
+  citations: number[];
+  /** evidence numbers stripped during verification */
+  removed_citations: number[];
+  /** timestamp citations that could not be resolved to evidence */
+  unresolved_citations?: string[];
+  /** true if a "why" answer cited a cause occurring after the event */
+  cause_after_event: boolean;
+};
+
+/** one server-sent event from `searchStream`. `data` is parsed JSON when it parses. */
+export type SearchStreamEvent = {
+  event: string;
+  data: unknown;
 };
 
 export type SearchResultText = SearchResult & {
@@ -165,10 +256,14 @@ export type SearchResultText = SearchResult & {
 };
 
 export type SearchResult = {
+  /** stable clip identifier (`{document_id}:{start_ms}:{end_ms}`) for clip-level feedback */
+  clip_id?: string;
   run_id?: string;
   document_id: string;
   asset_id?: string;
   asset_class?: string;
+  index?: string | null;
+  index_id?: string;
   project_id?: string | null;
   score: number;
   start_ms: number;
@@ -176,13 +271,41 @@ export type SearchResult = {
   match_type: SearchMatchType;
   text?: string;
   thumbnail_url?: string;
+  playback_url?: string;
   clip_url?: string;
+  model?: string;
+  provenance?: SearchProvenance[];
+  deep_links?: SearchDeepLinks;
+};
+
+export type SearchProcessingProgress = {
+  document_id: string;
+  asset_id: string | null;
+  project_id: string | null;
+  index: string | null;
+  index_id?: string;
+  searchable_until_ms: number | null;
+  duration_ms: number | null;
 };
 
 export type SearchResponse = {
   search_query_id: string;
+  index?: string;
   results: SearchResult[];
   page_info: PageInfo;
+  took_ms?: number;
+  /** 0.0–1.0 scrubber heatbar for single-video matched-filter search */
+  heatbar?: number[];
+  /** present when `group_by_episode` was set */
+  clusters?: SearchCluster[];
+  /** present when `answer` was set and an answer could be grounded */
+  grounded_answer?: GroundedAnswer;
+  /** newline-delimited LeRobot slice records when `export_format` is `"lerobot_jsonl"` */
+  export_jsonl?: string;
+  /** assets in the search scope that are still indexing */
+  processing?: SearchProcessingProgress[];
+  /** legacy non-commercial models skipped during commercial search that need reindexing */
+  legacy_reindex_required?: string[];
 };
 
 // ─── prefixes ────────────────────────────────────────────────────────────────
