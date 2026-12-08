@@ -65,11 +65,13 @@ const { task_id } = await client.ingest({
   source: "s3",
   asset_id: "call_001",
   asset_class: "customer_acme",
-  s3_key: "calls/customer_acme/001.mp3",
+  bucket_key: "calls/customer_acme/001.mp3",
   media_type: "audio",
   types: ["audio", "transcript"],
 });
 ```
+
+`s3_key` is still accepted as a deprecated alias for `bucket_key`.
 
 ### From a file
 
@@ -106,9 +108,11 @@ const { task_id } = await client.ingest({
 type IngestResponse = {
   asset_id: string;
   task_id: string;
-  status: "pending";
+  status: "pending" | "indexing" | "ready" | "failed";
 };
 ```
+
+A file upload that matches an asset you already ingested returns that asset's existing task, so `status` may already be past `"pending"`.
 
 ## Tasks
 
