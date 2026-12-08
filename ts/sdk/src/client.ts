@@ -26,6 +26,7 @@ import type {
   SearchResponse,
   SearchStreamEvent,
   Task,
+  TaskStatus,
   UpdateMonitorRequest,
 } from "./types.js";
 
@@ -73,6 +74,58 @@ function toUploadBlob(
   return contentType !== undefined
     ? new Blob([bytes], { type: contentType })
     : new Blob([bytes]);
+}
+
+const SESSION_UPLOAD_CONCURRENCY = 4;
+const MULTIPART_FALLBACK_THRESHOLD = 5 * 1024 * 1024;
+
+type SessionPartUrl = { part_number: number; url: string };
+type ExistingAssetResp = { document_id: string; job_id: string; status: TaskStatus };
+type CreateSessionResp = {
+  session_id: string;
+  asset_id: string;
+  parts: SessionPartUrl[];
+  chunk_size_bytes: number;
+  multipart?: boolean;
+  existing?: ExistingAssetResp;
+  expires_at: string;
+};
+type CompleteSessionResp = { document_id: string; job_id: string; status?: TaskStatus };
+
+function mintIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function mapConcurrent<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T, signal: AbortSignal) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  const abort = new AbortController();
+  let cursor = 0;
+  let firstError: unknown;
+  let hasError = false;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (!abort.signal.aborted && cursor < items.length) {
+      const idx = cursor++;
+      try {
+        results[idx] = await worker(items[idx]!, abort.signal);
+      } catch (err) {
+        if (!hasError) {
+          hasError = true;
+          firstError = err;
+          abort.abort();
+        }
+        return;
+      }
+    }
+  });
+  await Promise.allSettled(runners);
+  if (hasError) throw firstError;
+  return results;
 }
 
 /** turns an error response body into the SDK's public error type. */
@@ -309,6 +362,17 @@ export class IceLabMedia {
    */
   async ingest(req: IngestRequest): Promise<IngestResponse> {
     if (req.source === "file") {
+      // direct presigned upload via /api/v1/ingest/sessions streams straight to
+      // object storage and preserves recorded_at + file_last_modified_ms. fall
+      // back to multipart /api/v1/ingest only for legacy prefix/transcript_only/metadata fields.
+      const needsLegacyMultipart =
+        req.prefix !== undefined ||
+        req.transcript_only !== undefined ||
+        req.metadata !== undefined;
+      if (!needsLegacyMultipart) {
+        return this.ingestFileViaSession(req);
+      }
+
       const form = new FormData();
       const file = toUploadBlob(req.file, req.content_type);
 
@@ -349,11 +413,168 @@ export class IceLabMedia {
       );
     }
 
+    if (req.source === "s3") {
+      const { media_type: legacyMediaType, ...rest } = req;
+      const bucketKey = "bucket_key" in req ? req.bucket_key : req.s3_key;
+      const payload: Record<string, unknown> = {
+        ...rest,
+        bucket_key: bucketKey,
+        media_kind: req.media_kind ?? legacyMediaType,
+      };
+      delete payload.s3_key;
+      return this.request<IngestResponse>("POST", "/api/v1/ingest", payload);
+    }
+
     const { media_type: legacyMediaType, ...body } = req;
     return this.request<IngestResponse>("POST", "/api/v1/ingest", {
       ...body,
       media_kind: req.media_kind ?? legacyMediaType,
     });
+  }
+
+  private async putPartWithTimeout(
+    url: string,
+    init: RequestInit,
+    batchSignal: AbortSignal,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    let timedOut = false;
+    const onBatchAbort = () => controller.abort();
+    if (batchSignal.aborted) {
+      controller.abort();
+    } else {
+      batchSignal.addEventListener("abort", onBatchAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
+    try {
+      return await fetch(url, { ...init, signal: controller.signal });
+    } catch (err) {
+      if (timedOut) {
+        throw new IceLabMediaRequestTimeoutError(this.timeoutMs);
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      batchSignal.removeEventListener("abort", onBatchAbort);
+    }
+  }
+
+  private async ingestFileViaSession(
+    req: Extract<IngestRequest, { source: "file" }>,
+  ): Promise<IngestResponse> {
+    const file = toUploadBlob(req.file, req.content_type);
+    const contentType = req.content_type ?? (file.type || "application/octet-stream");
+    const mediaKind = req.media_kind ?? req.media_type;
+    const startKey = mintIdempotencyKey();
+    const session = await this.request<CreateSessionResp>(
+      "POST",
+      "/api/v1/ingest/sessions",
+      {
+        project_id: req.project_id,
+        asset_class: req.asset_class,
+        asset_id: req.asset_id,
+        filename: req.filename,
+        size_bytes: file.size,
+        content_type: contentType,
+        media_kind: mediaKind,
+        reuse_existing: true,
+        recorded_at: req.recorded_at,
+        file_last_modified_ms: req.file_last_modified_ms,
+      },
+      undefined,
+      { "Idempotency-Key": startKey },
+    );
+
+    if (session.existing) {
+      return {
+        asset_id: session.asset_id,
+        task_id: session.existing.job_id,
+        status: session.existing.status,
+      };
+    }
+
+    const isMultipart =
+      session.multipart ??
+      (session.parts.length > 1 || file.size >= MULTIPART_FALLBACK_THRESHOLD);
+    const chunkSize = session.chunk_size_bytes || MULTIPART_FALLBACK_THRESHOLD;
+
+    let completedParts: { part_number: number; etag: string }[];
+    try {
+      completedParts = await mapConcurrent(
+        session.parts,
+        SESSION_UPLOAD_CONCURRENCY,
+        async (part, batchSignal) => {
+          const start = (part.part_number - 1) * chunkSize;
+          const chunk = file.slice(start, Math.min(start + chunkSize, file.size));
+          let url = part.url;
+          for (let attempt = 0; attempt < 2; attempt++) {
+            const putInit: RequestInit = isMultipart
+              ? { method: "PUT", body: chunk }
+              : { method: "PUT", body: chunk, headers: { "Content-Type": contentType } };
+            const putRes = await this.putPartWithTimeout(url, putInit, batchSignal);
+            if (putRes.ok) {
+              const etag = (putRes.headers.get("etag") ?? "").replace(/^"|"$/g, "");
+              if (isMultipart && !etag) {
+                throw new IceLabMediaError(
+                  "upload_etag_missing",
+                  `storage accepted part ${part.part_number} without an ETag header`,
+                  putRes.status,
+                );
+              }
+              return { part_number: part.part_number, etag };
+            }
+            if (putRes.status === 403 && attempt === 0) {
+              const refreshed = await this.request<{ parts: SessionPartUrl[] }>(
+                "POST",
+                `/api/v1/ingest/sessions/${encodeURIComponent(session.session_id)}/parts`,
+                { part_numbers: [part.part_number] },
+              );
+              const nextUrl = refreshed.parts.find(
+                (p) => p.part_number === part.part_number,
+              )?.url;
+              if (nextUrl) {
+                url = nextUrl;
+                continue;
+              }
+            }
+            throw new IceLabMediaError(
+              "upload_part_failed",
+              `upload part ${part.part_number} failed with HTTP ${putRes.status}`,
+              putRes.status,
+            );
+          }
+          throw new IceLabMediaError(
+            "upload_part_failed",
+            `upload part ${part.part_number} failed`,
+            500,
+          );
+        },
+      );
+    } catch (err) {
+      await this.request(
+        "DELETE",
+        `/api/v1/ingest/sessions/${encodeURIComponent(session.session_id)}`,
+      ).catch(() => {});
+      throw err;
+    }
+
+    completedParts.sort((a, b) => a.part_number - b.part_number);
+    const done = await this.request<CompleteSessionResp>(
+      "POST",
+      `/api/v1/ingest/sessions/${encodeURIComponent(session.session_id)}/complete`,
+      { parts: isMultipart ? completedParts : [] },
+      undefined,
+      { "Idempotency-Key": mintIdempotencyKey() },
+    );
+
+    return {
+      asset_id: session.asset_id,
+      task_id: done.job_id,
+      status: done.status ?? "pending",
+    };
   }
 
   /**
