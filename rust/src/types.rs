@@ -376,12 +376,18 @@ pub struct Task {
 // ─── search ──────────────────────────────────────────────────────────────────
 
 /// request body for `POST /api/v1/search`.
-/// use `SearchRequest::new(query)` then chain optional setters.
+/// use `SearchRequest::new(query)`, `SearchRequest::from_image_url(url)`, or
+/// `SearchRequest::from_image_b64(b64)` then chain optional setters.
 #[derive(Debug, Clone, Serialize)]
 pub struct SearchRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub run_ids: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub query: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image_b64: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub types: Option<Vec<SearchType>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -411,6 +417,8 @@ impl SearchRequest {
     ///
     /// let req = SearchRequest::new("find cats");
     /// assert_eq!(req.query, "find cats");
+    /// assert!(req.image_url.is_none());
+    /// assert!(req.image_b64.is_none());
     /// assert!(req.types.is_none());
     /// assert!(req.asset_ids.is_none());
     /// assert!(req.threshold.is_none());
@@ -421,6 +429,8 @@ impl SearchRequest {
         Self {
             run_ids: None,
             query: query.into(),
+            image_url: None,
+            image_b64: None,
             types: None,
             asset_ids: None,
             asset_class: None,
@@ -430,6 +440,28 @@ impl SearchRequest {
             page: None,
             limit: None,
         }
+    }
+
+    /// constructs an image-only search request from an image URL.
+    pub fn from_image_url(image_url: impl Into<String>) -> Self {
+        Self::new("").image_url(image_url)
+    }
+
+    /// constructs an image-only search request from base64-encoded image bytes.
+    pub fn from_image_b64(image_b64: impl Into<String>) -> Self {
+        Self::new("").image_b64(image_b64)
+    }
+
+    /// attach a reference image URL for image-only or composite image+text search.
+    pub fn image_url(mut self, image_url: impl Into<String>) -> Self {
+        self.image_url = Some(image_url.into());
+        self
+    }
+
+    /// attach base64-encoded image bytes for image-only or composite image+text search.
+    pub fn image_b64(mut self, image_b64: impl Into<String>) -> Self {
+        self.image_b64 = Some(image_b64.into());
+        self
     }
 
     /// select retained indexing runs; unset searches every published run in scope.
@@ -715,7 +747,31 @@ pub struct AlertOptions {
 
 #[cfg(test)]
 mod tests {
-    use super::Asset;
+    use super::{Asset, SearchRequest};
+
+    #[test]
+    fn search_request_serializes_composite_and_image_only_queries() {
+        let composite =
+            serde_json::to_value(SearchRequest::new("wearing this jacket").image_b64("aGVsbG8="))
+                .expect("composite request should serialize");
+        assert_eq!(
+            composite,
+            serde_json::json!({
+                "query": "wearing this jacket",
+                "image_b64": "aGVsbG8=",
+            })
+        );
+
+        let image_only =
+            serde_json::to_value(SearchRequest::from_image_url("https://example.com/ref.jpg"))
+                .expect("image-only request should serialize");
+        assert_eq!(
+            image_only,
+            serde_json::json!({
+                "image_url": "https://example.com/ref.jpg",
+            })
+        );
+    }
 
     #[test]
     fn asset_accepts_arbitrary_metadata() {
