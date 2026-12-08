@@ -28,6 +28,211 @@ test("timeouts expose the canonical public error names", () => {
   expect(new IceLabMediaPollTimeoutError("task-1", 100).name).toBe("IceLabMediaPollTimeoutError");
 });
 
+test("file ingest uses direct /api/v1/ingest/sessions without leaking bearer token to storage", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: { url: string; method: string; headers: Record<string, string>; body: unknown }[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    calls.push({ url, method: init?.method ?? "GET", headers, body: init?.body });
+    if (url.endsWith("/api/v1/ingest/sessions")) {
+      return Response.json({
+        session_id: "sess-1",
+        asset_id: "clip-1",
+        parts: [{ part_number: 1, url: "https://silo.example.test/put/1" }],
+        chunk_size_bytes: 5 * 1024 * 1024,
+        multipart: false,
+        expires_at: "2099-01-01T00:00:00Z",
+      });
+    }
+    if (url.startsWith("https://silo.example.test/put/")) {
+      return new Response(null, { status: 200, headers: { ETag: '"etag-1"' } });
+    }
+    if (url.endsWith("/api/v1/ingest/sessions/sess-1/complete")) {
+      return Response.json({ document_id: "doc-1", job_id: "job-1" });
+    }
+    return new Response("unexpected", { status: 500 });
+  }) as typeof fetch;
+
+  try {
+    const client = new IceLabMedia({ baseUrl: "https://api.example.test", apiKey: "sk_secret" });
+    const res = await client.ingest({
+      source: "file",
+      asset_id: "clip-1",
+      asset_class: "idx",
+      file: new Uint8Array([1, 2, 3, 4]),
+      filename: "clip.mp4",
+      content_type: "video/mp4",
+      recorded_at: "2026-12-06T10:00:00Z",
+      file_last_modified_ms: 1700000000000,
+    });
+    expect(res).toEqual({ asset_id: "clip-1", task_id: "job-1", status: "pending" });
+    expect(calls.map((c) => c.url)).toEqual([
+      "https://api.example.test/api/v1/ingest/sessions",
+      "https://silo.example.test/put/1",
+      "https://api.example.test/api/v1/ingest/sessions/sess-1/complete",
+    ]);
+    const createPayload = JSON.parse(String(calls[0]?.body));
+    expect(createPayload.recorded_at).toBe("2026-12-06T10:00:00Z");
+    expect(createPayload.file_last_modified_ms).toBe(1700000000000);
+    expect(calls[1]?.headers.Authorization).toBeUndefined();
+    expect(calls[1]?.headers["Content-Type"]).toBe("video/mp4");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("s3 ingest normalizes legacy s3_key to canonical bucket_key on the wire", async () => {
+  const originalFetch = globalThis.fetch;
+  let sent: Record<string, unknown> = {};
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    sent = JSON.parse(String(init?.body ?? "{}"));
+    return Response.json({ asset_id: "a1", task_id: "t1", status: "pending" });
+  }) as typeof fetch;
+  try {
+    const client = new IceLabMedia({ baseUrl: "https://api.example.test", apiKey: "sk_secret" });
+    await client.ingest({ source: "s3", asset_id: "a1", s3_key: "raw/a1.mp4" });
+    expect(sent.bucket_key).toBe("raw/a1.mp4");
+    expect(sent.s3_key).toBeUndefined();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("file ingest forwards media_kind and returns existing task without uploading bytes", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: { url: string; body: unknown }[] = [];
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(input), body: init?.body });
+    return Response.json({
+      session_id: "",
+      asset_id: "audio-1",
+      parts: [],
+      chunk_size_bytes: 0,
+      existing: { document_id: "doc-old", job_id: "job-old", status: "ready" },
+      expires_at: "2099-01-01T00:00:00Z",
+    });
+  }) as typeof fetch;
+  try {
+    const client = new IceLabMedia({ baseUrl: "https://api.example.test", apiKey: "sk_secret" });
+    const res = await client.ingest({
+      source: "file",
+      asset_id: "audio-1",
+      file: new Uint8Array([1, 2, 3]),
+      filename: "audio.bin",
+      media_type: "audio",
+    });
+    expect(res).toEqual({ asset_id: "audio-1", task_id: "job-old", status: "ready" });
+    expect(calls).toHaveLength(1);
+    const createPayload = JSON.parse(String(calls[0]?.body));
+    expect(createPayload.media_kind).toBe("audio");
+    expect(createPayload.reuse_existing).toBe(true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("file ingest applies timeoutMs to storage PUTs and surfaces IceLabMediaRequestTimeoutError", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/api/v1/ingest/sessions")) {
+      return Response.json({
+        session_id: "sess-t",
+        asset_id: "slow-1",
+        parts: [{ part_number: 1, url: "https://silo.example.test/put/slow" }],
+        chunk_size_bytes: 5 * 1024 * 1024,
+        multipart: false,
+        expires_at: "2099-01-01T00:00:00Z",
+      });
+    }
+    if (url.includes("/put/slow")) {
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          const err = new Error("aborted");
+          err.name = "AbortError";
+          reject(err);
+        });
+      });
+    }
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+  try {
+    const client = new IceLabMedia({
+      baseUrl: "https://api.example.test",
+      apiKey: "sk_secret",
+      timeoutMs: 30,
+    });
+    await expect(
+      client.ingest({
+        source: "file",
+        asset_id: "slow-1",
+        file: new Uint8Array([1, 2, 3]),
+        filename: "slow.mp4",
+      }),
+    ).rejects.toBeInstanceOf(IceLabMediaRequestTimeoutError);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("file ingest stops scheduling remaining parts and settles active workers before DELETE", async () => {
+  const originalFetch = globalThis.fetch;
+  const startedParts: number[] = [];
+  let activeWorkers = 0;
+  let activeAtDelete = -1;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith("/api/v1/ingest/sessions")) {
+      return Response.json({
+        session_id: "sess-fail",
+        asset_id: "multi-1",
+        parts: [1, 2, 3, 4, 5].map((n) => ({
+          part_number: n,
+          url: `https://silo.example.test/put/${n}`,
+        })),
+        chunk_size_bytes: 2,
+        multipart: true,
+        expires_at: "2099-01-01T00:00:00Z",
+      });
+    }
+    if (url.startsWith("https://silo.example.test/put/")) {
+      const partNo = Number(url.split("/").pop());
+      startedParts.push(partNo);
+      activeWorkers++;
+      try {
+        if (partNo === 1) {
+          return new Response("boom", { status: 500 });
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        return new Response(null, { status: 200, headers: { ETag: `"e-${partNo}"` } });
+      } finally {
+        activeWorkers--;
+      }
+    }
+    if (init?.method === "DELETE") {
+      activeAtDelete = activeWorkers;
+      return new Response(null, { status: 204 });
+    }
+    return new Response("unexpected", { status: 500 });
+  }) as typeof fetch;
+  try {
+    const client = new IceLabMedia({ baseUrl: "https://api.example.test", apiKey: "sk_secret" });
+    await expect(
+      client.ingest({
+        source: "file",
+        asset_id: "multi-1",
+        file: new Uint8Array(10),
+        filename: "multi.mp4",
+      }),
+    ).rejects.toBeInstanceOf(IceLabMediaError);
+    expect(startedParts).not.toContain(5);
+    expect(activeAtDelete).toBe(0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 /** swaps global fetch for one test, recording every request it sees. */
 async function withFetch(
   respond: (url: string, init: RequestInit) => Response,

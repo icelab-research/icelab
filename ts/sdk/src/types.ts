@@ -81,6 +81,11 @@ export type IngestRequest = IngestBase &
       }
     | {
         source: "s3";
+        bucket_key: string;
+      }
+    | {
+        source: "s3";
+        /** deprecated alias for `bucket_key` */
         s3_key: string;
       }
     | {
@@ -94,7 +99,7 @@ export type IngestRequest = IngestBase &
 export type IngestResponse = {
   asset_id: string;
   task_id: string;
-  status: "pending";
+  status: TaskStatus;
 };
 
 // ─── tasks ───────────────────────────────────────────────────────────────────
