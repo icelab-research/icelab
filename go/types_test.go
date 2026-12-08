@@ -56,3 +56,40 @@ func TestAssetUnmarshalPreservesArbitraryMetadata(t *testing.T) {
 		t.Fatalf("raw score = %v", asset.MetadataValues["score"])
 	}
 }
+
+func TestSearchRequestMarshalJSONSupportsCompositeAndImageOnly(t *testing.T) {
+	composite, err := json.Marshal(SearchRequest{
+		Query:    "person holding this mug",
+		ImageB64: "aGVsbG8=",
+	})
+	if err != nil {
+		t.Fatalf("marshal composite search request: %v", err)
+	}
+	var compositeMap map[string]any
+	if err := json.Unmarshal(composite, &compositeMap); err != nil {
+		t.Fatalf("decode composite search request: %v", err)
+	}
+	if compositeMap["query"] != "person holding this mug" || compositeMap["image_b64"] != "aGVsbG8=" {
+		t.Fatalf("unexpected composite payload: %v", compositeMap)
+	}
+	if _, exists := compositeMap["image_url"]; exists {
+		t.Fatal("unset image_url must be omitted")
+	}
+
+	imageOnly, err := json.Marshal(SearchRequest{
+		ImageURL: "https://example.com/ref.jpg",
+	})
+	if err != nil {
+		t.Fatalf("marshal image-only search request: %v", err)
+	}
+	var imageOnlyMap map[string]any
+	if err := json.Unmarshal(imageOnly, &imageOnlyMap); err != nil {
+		t.Fatalf("decode image-only search request: %v", err)
+	}
+	if imageOnlyMap["image_url"] != "https://example.com/ref.jpg" {
+		t.Fatalf("unexpected image-only payload: %v", imageOnlyMap)
+	}
+	if _, exists := imageOnlyMap["query"]; exists {
+		t.Fatal("empty query must be omitted for image-only search")
+	}
+}
