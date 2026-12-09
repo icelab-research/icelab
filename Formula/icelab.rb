@@ -1,28 +1,28 @@
 class Icelab < Formula
   desc "Unified Ice Lab CLI and stdio MCP server for video ingest, search, and export"
   homepage "https://icelab.sh"
-  version "0.1.1"
+  version "0.1.3"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/icelab-research/icelab/releases/download/cli-v0.1.1/icelab-v0.1.1-aarch64-apple-darwin.tar.gz"
-      sha256 "1deeeea1b3886f2e66eb3a398f3cd35d1cc9a0ba7c205ae8266ccfaa1442b025"
+      url "https://github.com/icelab-research/icelab/releases/download/cli-v0.1.3/icelab-v0.1.3-aarch64-apple-darwin.tar.gz"
+      sha256 "006e0e6cee6a66be3efaa33213083e0468733e07bd21ebf5a5fd88238ab7a8f5"
     end
     on_intel do
-      url "https://github.com/icelab-research/icelab/releases/download/cli-v0.1.1/icelab-v0.1.1-x86_64-apple-darwin.tar.gz"
-      sha256 "283689bf959ad348e759dcae702297c2d7eafb1c5dfa7711e278acb71d9ddd26"
+      url "https://github.com/icelab-research/icelab/releases/download/cli-v0.1.3/icelab-v0.1.3-x86_64-apple-darwin.tar.gz"
+      sha256 "d4176f4e3990527ba6c746db42a1a8a3f1737893ff94f8b66d48529a0cb1f6ce"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/icelab-research/icelab/releases/download/cli-v0.1.1/icelab-v0.1.1-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "b8f43ed5ac74f218880ef68cea1b29120f869ecf0789c6641daf5418198b11f8"
+      url "https://github.com/icelab-research/icelab/releases/download/cli-v0.1.3/icelab-v0.1.3-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "da504b1ebde7411681bcb03bab6d8ede30319295fab3408b15f9b0e3f1e0e1e0"
     end
     on_intel do
-      url "https://github.com/icelab-research/icelab/releases/download/cli-v0.1.1/icelab-v0.1.1-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "6b6679b8fc4c0631b2524110141825d8ddc60be83ee7c88f787728c21c4b20d6"
+      url "https://github.com/icelab-research/icelab/releases/download/cli-v0.1.3/icelab-v0.1.3-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "2a3a784ba4e8b6aabe94c52d04fcf09bdf45501936d91d5875cf357133cf7e41"
     end
   end
 
