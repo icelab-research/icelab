@@ -20,6 +20,8 @@ int main() {
         {"duration_ms", 12500},
         {"thumbnail_url", "https://cdn.example/thumb.jpg"},
         {"thumbnail_status", "ready"},
+        {"hls_url", "https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8"},
+        {"hls_expires_at", "2026-12-09T06:00:00Z"},
         {"types", {"video", "transcript"}},
         {"metadata", {{"camera", "front"}}}
     }.get<icelab::Asset>();
@@ -27,7 +29,10 @@ int main() {
         asset.types[1] != icelab::SearchType::Transcript ||
         asset.media_type != "video" || asset.source_type != "upload" ||
         asset.duration_ms != 12500 || asset.thumbnail_url != "https://cdn.example/thumb.jpg" ||
-        asset.thumbnail_status != "ready" || asset.custom_metadata != nlohmann::json{{"camera", "front"}} ||
+        asset.thumbnail_status != "ready" ||
+        asset.hls_url != "https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8" ||
+        asset.hls_expires_at != "2026-12-09T06:00:00Z" ||
+        asset.custom_metadata != nlohmann::json{{"camera", "front"}} ||
         asset.metadata.at("asset_id") != "a1") {
         return 1;
     }
@@ -35,11 +40,13 @@ int main() {
     const auto hit = nlohmann::json{
         {"document_id", "doc_1"},
         {"playback_url", "https://cdn.example/play.mp4"},
+        {"hls_url", "https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8"},
         {"thumbnail_url", "https://cdn.example/hit.jpg"},
         {"metadata", {{"tag", "demo"}}}
     }.get<icelab::SearchResult>();
     if (hit.playback_url != "https://cdn.example/play.mp4" ||
         hit.clip_url != "https://cdn.example/play.mp4" ||
+        hit.hls_url != "https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8" ||
         hit.thumbnail_url != "https://cdn.example/hit.jpg" ||
         hit.custom_metadata != nlohmann::json{{"tag", "demo"}} ||
         hit.metadata.at("document_id") != "doc_1") {

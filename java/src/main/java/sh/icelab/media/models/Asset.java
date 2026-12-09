@@ -18,6 +18,10 @@ public class Asset {
     @JsonProperty("duration_ms") private Long durationMs;
     @JsonProperty("thumbnail_url") private String thumbnailUrl;
     @JsonProperty("thumbnail_status") private String thumbnailStatus;
+    @JsonProperty("playback_url") private String playbackUrl;
+    @JsonProperty("playback_expires_at") private String playbackExpiresAt;
+    @JsonProperty("hls_url") private String hlsUrl;
+    @JsonProperty("hls_expires_at") private String hlsExpiresAt;
     @JsonProperty("created_at")  private String createdAt;
     @JsonProperty("updated_at")  private String updatedAt;
 
@@ -45,6 +49,10 @@ public class Asset {
     public Long getDurationMs()              { return durationMs; }
     public String getThumbnailUrl()          { return thumbnailUrl; }
     public String getThumbnailStatus()       { return thumbnailStatus; }
+    public String getPlaybackUrl()           { return playbackUrl; }
+    public String getPlaybackExpiresAt()     { return playbackExpiresAt; }
+    public String getHlsUrl()                { return hlsUrl; }
+    public String getHlsExpiresAt()          { return hlsExpiresAt; }
     public String getCreatedAt()             { return createdAt; }
     public String getUpdatedAt()             { return updatedAt; }
 }

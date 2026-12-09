@@ -143,20 +143,32 @@ struct Asset {
     std::optional<std::string> thumbnail_url;
     std::optional<std::string> thumbnail_status;
     nlohmann::json custom_metadata;  // the response's own `metadata` object, when present
+    std::optional<std::string> playback_url;
+    std::optional<std::string> playback_expires_at;
+    std::optional<std::string> hls_url;
+    std::optional<std::string> hls_expires_at;
 };
 
 inline void from_json(const nlohmann::json& j, Asset& a) {
     j.at("asset_id").get_to(a.asset_id);
     a.id = a.asset_id;
     j.at("status").get_to(a.status);
-    if (j.contains("filename")         && !j["filename"].is_null())         a.filename         = j["filename"].get<std::string>();
-    if (j.contains("project_id")       && !j["project_id"].is_null())       a.project_id       = j["project_id"].get<std::string>();
-    if (j.contains("asset_class")      && !j["asset_class"].is_null())      a.asset_class      = j["asset_class"].get<std::string>();
-    if (j.contains("media_type")       && !j["media_type"].is_null())       a.media_type       = j["media_type"].get<std::string>();
-    if (j.contains("source_type")      && !j["source_type"].is_null())      a.source_type      = j["source_type"].get<std::string>();
-    if (j.contains("duration_ms")      && !j["duration_ms"].is_null())      a.duration_ms      = j["duration_ms"].get<int64_t>();
-    if (j.contains("thumbnail_url")    && !j["thumbnail_url"].is_null())    a.thumbnail_url    = j["thumbnail_url"].get<std::string>();
-    if (j.contains("thumbnail_status") && !j["thumbnail_status"].is_null()) a.thumbnail_status = j["thumbnail_status"].get<std::string>();
+    if (j.contains("filename")            && !j["filename"].is_null())            a.filename            = j["filename"].get<std::string>();
+    if (j.contains("project_id")          && !j["project_id"].is_null())          a.project_id          = j["project_id"].get<std::string>();
+    if (j.contains("asset_class")         && !j["asset_class"].is_null())         a.asset_class         = j["asset_class"].get<std::string>();
+    if (j.contains("media_type")          && !j["media_type"].is_null())          a.media_type          = j["media_type"].get<std::string>();
+    if (j.contains("source_type")         && !j["source_type"].is_null())         a.source_type         = j["source_type"].get<std::string>();
+    if (j.contains("duration_ms")         && !j["duration_ms"].is_null())         a.duration_ms         = j["duration_ms"].get<int64_t>();
+    if (j.contains("thumbnail_url")       && !j["thumbnail_url"].is_null())       a.thumbnail_url       = j["thumbnail_url"].get<std::string>();
+    if (j.contains("thumbnail_status")    && !j["thumbnail_status"].is_null())    a.thumbnail_status    = j["thumbnail_status"].get<std::string>();
+    a.playback_url.reset();
+    a.playback_expires_at.reset();
+    a.hls_url.reset();
+    a.hls_expires_at.reset();
+    if (j.contains("playback_url")        && !j["playback_url"].is_null())        a.playback_url        = j["playback_url"].get<std::string>();
+    if (j.contains("playback_expires_at") && !j["playback_expires_at"].is_null()) a.playback_expires_at = j["playback_expires_at"].get<std::string>();
+    if (j.contains("hls_url")             && !j["hls_url"].is_null())             a.hls_url             = j["hls_url"].get<std::string>();
+    if (j.contains("hls_expires_at")      && !j["hls_expires_at"].is_null())      a.hls_expires_at      = j["hls_expires_at"].get<std::string>();
     a.types.clear();
     if (j.contains("types") && j["types"].is_array()) {
         for (const auto& item : j["types"]) {
@@ -315,6 +327,7 @@ struct SearchResult {
     std::optional<std::string> playback_url;
     std::optional<std::string> thumbnail_url;
     nlohmann::json custom_metadata;  // the response's own `metadata` object, when present
+    std::optional<std::string> hls_url;
 };
 
 inline void from_json(const nlohmann::json& j, SearchResult& r) {
@@ -332,6 +345,8 @@ inline void from_json(const nlohmann::json& j, SearchResult& r) {
     } else if (j.contains("transcript_snippet") && !j["transcript_snippet"].is_null()) {
         r.transcript_snippet = j["transcript_snippet"].get<std::string>();
     }
+    r.hls_url.reset();
+    if (j.contains("hls_url")            && !j["hls_url"].is_null())            r.hls_url            = j["hls_url"].get<std::string>();
     if (j.contains("playback_url")       && !j["playback_url"].is_null())       r.playback_url       = j["playback_url"].get<std::string>();
     if (j.contains("clip_url")           && !j["clip_url"].is_null())           r.clip_url           = j["clip_url"].get<std::string>();
     if (!r.playback_url && r.clip_url)                                          r.playback_url       = r.clip_url;

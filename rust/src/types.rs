@@ -111,6 +111,10 @@ pub struct Asset {
     pub duration_ms: Option<u64>,
     pub thumbnail_url: Option<String>,
     pub thumbnail_status: Option<String>,
+    pub playback_url: Option<String>,
+    pub playback_expires_at: Option<String>,
+    pub hls_url: Option<String>,
+    pub hls_expires_at: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -141,6 +145,10 @@ struct AssetWire {
     duration_ms: Option<u64>,
     thumbnail_url: Option<String>,
     thumbnail_status: Option<String>,
+    playback_url: Option<String>,
+    playback_expires_at: Option<String>,
+    hls_url: Option<String>,
+    hls_expires_at: Option<String>,
     created_at: String,
     updated_at: String,
 }
@@ -183,6 +191,10 @@ impl<'de> Deserialize<'de> for Asset {
             duration_ms: wire.duration_ms,
             thumbnail_url: wire.thumbnail_url,
             thumbnail_status: wire.thumbnail_status,
+            playback_url: wire.playback_url,
+            playback_expires_at: wire.playback_expires_at,
+            hls_url: wire.hls_url,
+            hls_expires_at: wire.hls_expires_at,
             created_at: wire.created_at,
             updated_at: wire.updated_at,
         })
@@ -584,6 +596,10 @@ pub struct SearchResult {
     pub text: Option<String>,
     pub thumbnail_url: Option<String>,
     #[serde(default)]
+    pub playback_url: Option<String>,
+    #[serde(default)]
+    pub hls_url: Option<String>,
+    #[serde(default)]
     pub clip_url: Option<String>,
 }
 
@@ -747,7 +763,7 @@ pub struct AlertOptions {
 
 #[cfg(test)]
 mod tests {
-    use super::{Asset, SearchRequest};
+    use super::{Asset, SearchRequest, SearchResult};
 
     #[test]
     fn search_request_serializes_composite_and_image_only_queries() {
@@ -804,5 +820,68 @@ mod tests {
                 .and_then(|value| value["score"].as_f64()),
             Some(0.9)
         );
+        assert!(asset.hls_url.is_none());
+        assert!(asset.hls_expires_at.is_none());
+        assert!(asset.playback_url.is_none());
+    }
+
+    #[test]
+    fn asset_and_search_result_decode_optional_hls_urls() {
+        let asset: Asset = serde_json::from_value(serde_json::json!({
+            "asset_id": "asset-2",
+            "media_type": "video",
+            "source_type": "upload",
+            "types": ["video"],
+            "status": "ready",
+            "playback_url": "https://s3.example/v.mp4",
+            "playback_expires_at": "2026-12-09T06:00:00Z",
+            "hls_url": "https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8",
+            "hls_expires_at": "2026-12-09T06:00:00Z",
+            "created_at": "2026-12-09T05:00:00Z",
+            "updated_at": "2026-12-09T05:00:00Z"
+        }))
+        .expect("asset with hls_url should decode");
+        assert_eq!(
+            asset.hls_url.as_deref(),
+            Some("https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8")
+        );
+        assert_eq!(
+            asset.hls_expires_at.as_deref(),
+            Some("2026-12-09T06:00:00Z")
+        );
+        assert_eq!(
+            asset.playback_url.as_deref(),
+            Some("https://s3.example/v.mp4")
+        );
+
+        let hit_with_hls: SearchResult = serde_json::from_value(serde_json::json!({
+            "document_id": "doc-1",
+            "score": 0.91,
+            "start_ms": 1000,
+            "end_ms": 5000,
+            "match_type": "visual",
+            "playback_url": "https://s3.example/v.mp4#t=1,5",
+            "hls_url": "https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8"
+        }))
+        .expect("search hit with hls_url should decode");
+        assert_eq!(
+            hit_with_hls.hls_url.as_deref(),
+            Some("https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8")
+        );
+        assert_eq!(
+            hit_with_hls.playback_url.as_deref(),
+            Some("https://s3.example/v.mp4#t=1,5")
+        );
+
+        let hit_without_hls: SearchResult = serde_json::from_value(serde_json::json!({
+            "document_id": "doc-2",
+            "score": 0.85,
+            "start_ms": 0,
+            "end_ms": 2000,
+            "match_type": "visual"
+        }))
+        .expect("search hit without hls_url should decode");
+        assert!(hit_without_hls.hls_url.is_none());
+        assert!(hit_without_hls.playback_url.is_none());
     }
 }
