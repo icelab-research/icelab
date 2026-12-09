@@ -376,7 +376,7 @@ public:
              monitor_id = std::move(monitor_id)]()
         {
             auto r = cpr::Get(
-                cpr::Url{base_url + "/api/v1/monitors/" + monitor_id},
+                cpr::Url{base_url + "/api/v1/monitors/" + detail::path_segment(monitor_id)},
                 auth,
                 cpr::Timeout{detail::kTimeoutMs}
             );
@@ -395,7 +395,7 @@ public:
              request    = std::move(request)]()
         {
             auto r = cpr::Patch(
-                cpr::Url{base_url + "/api/v1/monitors/" + monitor_id},
+                cpr::Url{base_url + "/api/v1/monitors/" + detail::path_segment(monitor_id)},
                 auth,
                 cpr::Header{{"Content-Type", "application/json"}},
                 cpr::Body{to_json(request).dump()},
@@ -414,7 +414,7 @@ public:
              monitor_id = std::move(monitor_id)]()
         {
             auto r = cpr::Delete(
-                cpr::Url{base_url + "/api/v1/monitors/" + monitor_id},
+                cpr::Url{base_url + "/api/v1/monitors/" + detail::path_segment(monitor_id)},
                 auth,
                 cpr::Timeout{detail::kTimeoutMs}
             );

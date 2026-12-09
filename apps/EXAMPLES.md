@@ -9,7 +9,6 @@ Small examples for exercising the Ice Lab SDKs and prototypes.
 | `cohere` | Python | sync/async SDK CLI demo | `python3 -m compileall -q icelab_py` |
 | `chips` | C++/CMake | C++ SDK CLI demo | `cmake -S . -B build` |
 | `icelab` | Java/Kotlin | REST proxy examples | `gradle :java-example:compileJava` |
-| `fraud-prototype` | TypeScript/Fastify | phone-line fraud prototype | `bun run typecheck` |
 
 Most examples call external APIs only when you run their demo command with real
 credentials. Smoke checks should stay local unless the language toolchain needs

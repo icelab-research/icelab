@@ -12,15 +12,18 @@ from typing import Any, Callable, Optional
 import httpx
 
 from ._wire import (
+    ALERT_EVENT_MAX_PAGES,
+    MonitorEventPager,
+    build_alert_monitor_request,
     build_file_ingest_payload,
     compact_dict,
     decode_response,
+    is_retryable_alert_error,
     normalize_ingest_request,
     path_segment,
 )
 from .errors import (
     IceLabMediaAlertCallbackError,
-    IceLabMediaError,
     IceLabMediaPollTimeoutError,
     IceLabMediaRequestTimeoutError,
 )
@@ -201,15 +204,13 @@ class IceLabMedia:
 
         returns an AlertHandle whose stop() method tears everything down.
         """
-        request: CreateMonitorRequest = {"text": text}
-        if slug is not None:
-            request["slug"] = slug
-        if project_id is not None:
-            request["project_id"] = project_id
-        if asset_class is not None:
-            request["asset_class"] = asset_class
-        if threshold is not None:
-            request["threshold"] = threshold
+        request = build_alert_monitor_request(
+            text,
+            slug=slug,
+            project_id=project_id,
+            asset_class=asset_class,
+            threshold=threshold,
+        )
 
         monitor = self.create_monitor(request)
         stop_event = threading.Event()
@@ -237,14 +238,7 @@ class IceLabMedia:
                     checkpoint = next_checkpoint or checkpoint
                 except Exception as error:
                     consecutive_failures += 1
-                    retryable = not isinstance(
-                        error, IceLabMediaAlertCallbackError
-                    ) and (
-                        not isinstance(error, IceLabMediaError)
-                        or error.status == 429
-                        or error.status >= 500
-                    )
-                    if not retryable or consecutive_failures >= 3:
+                    if not is_retryable_alert_error(error) or consecutive_failures >= 3:
                         failure.append(error)
                         return
                 stop_event.wait(interval_ms / 1000)
@@ -280,30 +274,15 @@ class IceLabMedia:
     def _collect_new_monitor_events(
         self, monitor_id: str, checkpoint: Optional[str]
     ) -> tuple[list[MonitorEvent], Optional[str]]:
-        limit = 100
-        offset = 0
-        next_checkpoint: Optional[str] = None
-        pending: list[MonitorEvent] = []
-        seen: set[str] = set()
+        pager = MonitorEventPager(checkpoint)
+        for _ in range(ALERT_EVENT_MAX_PAGES):
+            response = self.list_monitor_events(monitor_id, pager.next_params())
+            if pager.consume(response):
+                return pager.finish()
 
-        for _ in range(1000):
-            response = self.list_monitor_events(
-                monitor_id,
-                {"matched_only": True, "limit": limit, "offset": offset},
-            )
-            if next_checkpoint is None and response.items:
-                next_checkpoint = response.items[0].id
-            for event in response.items:
-                if event.id == checkpoint:
-                    return list(reversed(pending)), next_checkpoint
-                if event.id not in seen:
-                    seen.add(event.id)
-                    pending.append(event)
-            offset += len(response.items)
-            if len(response.items) < limit or offset >= response.total:
-                return list(reversed(pending)), next_checkpoint
-
-        raise RuntimeError("alert event pagination exceeded 1000 pages")
+        raise RuntimeError(
+            f"alert event pagination exceeded {ALERT_EVENT_MAX_PAGES} pages"
+        )
 
     def close(self) -> None:
         """close the underlying http session."""

@@ -34,4 +34,51 @@ public class IceLabMediaClientTest {
             server.stop(0);
         }
     }
+
+    @Test
+    public void deleteOperationsThrowOnNon2xxStatus() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v1/assets/missing", exchange -> {
+            byte[] response = "{\"error\":{\"code\":\"not_found\",\"message\":\"asset missing\"}}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(404, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.createContext("/api/v1/monitors/broken", exchange -> {
+            byte[] response = "{\"error\":{\"code\":\"internal_error\",\"message\":\"boom\"}}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(500, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.createContext("/api/v1/assets/ok", exchange -> {
+            exchange.sendResponseHeaders(204, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            IceLabMediaClient client = new IceLabMediaClient.Builder()
+                .apiKey("test-key").baseUrl("http://127.0.0.1:" + server.getAddress().getPort()).build();
+
+            client.deleteAsset("ok");
+
+            try {
+                client.deleteAsset("missing");
+                fail("expected IceLabMediaException for 404 deleteAsset");
+            } catch (IceLabMediaException e) {
+                assertEquals(404, e.getStatus());
+                assertEquals("not_found", e.getCode());
+                assertEquals("asset missing", e.getMessage());
+            }
+
+            try {
+                client.deleteMonitor("broken");
+                fail("expected IceLabMediaException for 500 deleteMonitor");
+            } catch (IceLabMediaException e) {
+                assertEquals(500, e.getStatus());
+                assertEquals("internal_error", e.getCode());
+            }
+        } finally {
+            server.stop(0);
+        }
+    }
 }

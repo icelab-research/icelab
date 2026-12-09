@@ -93,10 +93,6 @@ public class IceLabMediaClient {
 
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
 
-        if (response.statusCode() == 204 || responseType == Void.class) {
-            return null;
-        }
-
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             String code    = "http_error";
             String message = "request failed with status " + response.statusCode();
@@ -109,6 +105,10 @@ public class IceLabMediaClient {
                 }
             } catch (Exception ignored) {}
             throw new IceLabMediaException(code, message, response.statusCode());
+        }
+
+        if (response.statusCode() == 204 || responseType == Void.class) {
+            return null;
         }
 
         return json.readValue(response.body(), responseType);
@@ -457,6 +457,8 @@ public class IceLabMediaClient {
         return handle;
     }
 
+    private static final int MAX_ALERT_EVENT_PAGES = 1000;
+
     private NewMonitorEvents collectNewMonitorEvents(String monitorId, String checkpoint)
             throws IceLabMediaException, IOException, InterruptedException {
         final int limit = 100;
@@ -465,7 +467,7 @@ public class IceLabMediaClient {
         List<MonitorEvent> pending = new ArrayList<>();
         Set<String> seen = new HashSet<>();
 
-        while (true) {
+        for (int page = 0; page < MAX_ALERT_EVENT_PAGES; page++) {
             MonitorEventListResponse response = listMonitorEvents(monitorId, true, limit, offset);
             if (nextCheckpoint == null && !response.getItems().isEmpty()) {
                 nextCheckpoint = response.getItems().get(0).getId();
@@ -483,6 +485,11 @@ public class IceLabMediaClient {
                 return new NewMonitorEvents(pending, nextCheckpoint);
             }
         }
+        throw new IceLabMediaException(
+            "pagination_overflow",
+            "alert event pagination exceeded " + MAX_ALERT_EVENT_PAGES + " pages",
+            0
+        );
     }
 
     private static class NewMonitorEvents {

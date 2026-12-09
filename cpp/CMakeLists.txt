@@ -7,7 +7,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 # ── options ────────────────────────────────────────────────────────────────
 option(ICELAB_INSTALL "Install cmake targets and headers" ON)
-option(ICELAB_EXAMPLES "Build the bundled examples" OFF)
 option(ICELAB_FETCH_DEPS "Fetch missing C++ dependencies with FetchContent" ON)
 option(ICELAB_TESTS "Build SDK smoke checks" OFF)
 
@@ -74,11 +73,6 @@ if(ICELAB_TESTS)
     add_executable(icelab_smoke tests/smoke.cpp)
     target_link_libraries(icelab_smoke PRIVATE icelab::icelab)
     add_test(NAME icelab_smoke COMMAND icelab_smoke)
-endif()
-
-# ── optional examples ──────────────────────────────────────────────────────
-if(ICELAB_EXAMPLES)
-    add_subdirectory(examples)
 endif()
 
 # ── install rules ──────────────────────────────────────────────────────────

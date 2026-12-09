@@ -646,7 +646,8 @@ defmodule IceLabMedia do
     end)
   end
 
-  defp stringify_keys(v) when is_atom(v), do: Atom.to_string(v)
+  defp stringify_keys(v) when is_atom(v) and not is_boolean(v) and not is_nil(v),
+    do: Atom.to_string(v)
   defp stringify_keys(list) when is_list(list), do: Enum.map(list, &stringify_keys/1)
   defp stringify_keys(v), do: v
 
