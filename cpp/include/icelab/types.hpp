@@ -87,6 +87,16 @@ inline std::string search_type_to_string(SearchType t) {
     }
 }
 
+inline std::optional<SearchType> search_type_from_string(const std::string& s) {
+    if (s == "visual")        return SearchType::Visual;
+    if (s == "conversation")  return SearchType::Conversation;
+    if (s == "text_in_video") return SearchType::TextInVideo;
+    if (s == "video")         return SearchType::Video;
+    if (s == "audio")         return SearchType::Audio;
+    if (s == "transcript")    return SearchType::Transcript;
+    return std::nullopt;
+}
+
 // ── pagination ─────────────────────────────────────────────────────────────
 
 struct PageInfo {
@@ -94,13 +104,21 @@ struct PageInfo {
     int  limit     = 20;
     int  total     = 0;
     bool has_more  = false;
+    std::optional<std::string> next_page_token;
 };
 
 inline void from_json(const nlohmann::json& j, PageInfo& p) {
-    j.at("page").get_to(p.page);
-    j.at("limit").get_to(p.limit);
-    if (j.contains("total"))    j.at("total").get_to(p.total);
-    if (j.contains("has_more")) j.at("has_more").get_to(p.has_more);
+    if (j.contains("page") && !j["page"].is_null())   j.at("page").get_to(p.page);
+    if (j.contains("limit") && !j["limit"].is_null()) j.at("limit").get_to(p.limit);
+    if (j.contains("total") && !j["total"].is_null()) j.at("total").get_to(p.total);
+    if (j.contains("next_page_token") && !j["next_page_token"].is_null()) {
+        p.next_page_token = j["next_page_token"].get<std::string>();
+    }
+    if (j.contains("has_more") && !j["has_more"].is_null()) {
+        j.at("has_more").get_to(p.has_more);
+    } else if (p.next_page_token && !p.next_page_token->empty()) {
+        p.has_more = true;
+    }
 }
 
 // ── asset ──────────────────────────────────────────────────────────────────
@@ -117,21 +135,44 @@ struct Asset {
     std::optional<std::string> url;
     std::optional<std::string> created_at;
     std::optional<std::string> updated_at;
-    nlohmann::json metadata;  // full response preserved for unknown fields
+    nlohmann::json metadata;
+    // New fields appended after the original layout to preserve positional aggregate initializers.
+    std::optional<std::string> media_type;
+    std::optional<std::string> source_type;
+    std::optional<int64_t> duration_ms;
+    std::optional<std::string> thumbnail_url;
+    std::optional<std::string> thumbnail_status;
+    nlohmann::json custom_metadata;  // the response's own `metadata` object, when present
 };
 
 inline void from_json(const nlohmann::json& j, Asset& a) {
     j.at("asset_id").get_to(a.asset_id);
     a.id = a.asset_id;
     j.at("status").get_to(a.status);
-    if (j.contains("filename")    && !j["filename"].is_null())    a.filename    = j["filename"].get<std::string>();
-    if (j.contains("project_id")  && !j["project_id"].is_null())  a.project_id  = j["project_id"].get<std::string>();
-    if (j.contains("asset_class") && !j["asset_class"].is_null()) a.asset_class = j["asset_class"].get<std::string>();
+    if (j.contains("filename")         && !j["filename"].is_null())         a.filename         = j["filename"].get<std::string>();
+    if (j.contains("project_id")       && !j["project_id"].is_null())       a.project_id       = j["project_id"].get<std::string>();
+    if (j.contains("asset_class")      && !j["asset_class"].is_null())      a.asset_class      = j["asset_class"].get<std::string>();
+    if (j.contains("media_type")       && !j["media_type"].is_null())       a.media_type       = j["media_type"].get<std::string>();
+    if (j.contains("source_type")      && !j["source_type"].is_null())      a.source_type      = j["source_type"].get<std::string>();
+    if (j.contains("duration_ms")      && !j["duration_ms"].is_null())      a.duration_ms      = j["duration_ms"].get<int64_t>();
+    if (j.contains("thumbnail_url")    && !j["thumbnail_url"].is_null())    a.thumbnail_url    = j["thumbnail_url"].get<std::string>();
+    if (j.contains("thumbnail_status") && !j["thumbnail_status"].is_null()) a.thumbnail_status = j["thumbnail_status"].get<std::string>();
+    a.types.clear();
+    if (j.contains("types") && j["types"].is_array()) {
+        for (const auto& item : j["types"]) {
+            if (item.is_string()) {
+                if (auto st = search_type_from_string(item.get<std::string>())) {
+                    a.types.push_back(*st);
+                }
+            }
+        }
+    }
     if (j.contains("title")      && !j["title"].is_null())      a.title      = j["title"].get<std::string>();
     if (j.contains("url")        && !j["url"].is_null())        a.url        = j["url"].get<std::string>();
     if (j.contains("created_at") && !j["created_at"].is_null()) a.created_at = j["created_at"].get<std::string>();
     if (j.contains("updated_at") && !j["updated_at"].is_null()) a.updated_at = j["updated_at"].get<std::string>();
-    a.metadata = j;
+    a.metadata = j;  // full response preserved for unknown fields
+    a.custom_metadata = j.contains("metadata") && !j["metadata"].is_null() ? j["metadata"] : nlohmann::json{};
 }
 
 // ── task ───────────────────────────────────────────────────────────────────
@@ -266,10 +307,14 @@ struct SearchResult {
     std::optional<std::string> match_type;
     std::optional<std::string> text;
     std::optional<std::string> transcript_snippet;
-    nlohmann::json metadata;  // full result preserved for unknown fields
+    nlohmann::json metadata;
     std::optional<std::string> project_id;
     std::optional<std::string> clip_url;
     std::optional<std::string> run_id;
+    // New fields appended after the original layout to preserve positional aggregate initializers.
+    std::optional<std::string> playback_url;
+    std::optional<std::string> thumbnail_url;
+    nlohmann::json custom_metadata;  // the response's own `metadata` object, when present
 };
 
 inline void from_json(const nlohmann::json& j, SearchResult& r) {
@@ -287,9 +332,14 @@ inline void from_json(const nlohmann::json& j, SearchResult& r) {
     } else if (j.contains("transcript_snippet") && !j["transcript_snippet"].is_null()) {
         r.transcript_snippet = j["transcript_snippet"].get<std::string>();
     }
+    if (j.contains("playback_url")       && !j["playback_url"].is_null())       r.playback_url       = j["playback_url"].get<std::string>();
     if (j.contains("clip_url")           && !j["clip_url"].is_null())           r.clip_url           = j["clip_url"].get<std::string>();
+    if (!r.playback_url && r.clip_url)                                          r.playback_url       = r.clip_url;
+    if (!r.clip_url && r.playback_url)                                          r.clip_url           = r.playback_url;
+    if (j.contains("thumbnail_url")      && !j["thumbnail_url"].is_null())      r.thumbnail_url      = j["thumbnail_url"].get<std::string>();
     if (j.contains("run_id")             && !j["run_id"].is_null())             r.run_id             = j["run_id"].get<std::string>();
-    r.metadata = j;
+    r.metadata = j;  // full response preserved for unknown fields
+    r.custom_metadata = j.contains("metadata") && !j["metadata"].is_null() ? j["metadata"] : nlohmann::json{};
 }
 
 struct SearchResponse {

@@ -27,7 +27,7 @@ The first time you sign in to an org that has no tokens and no ingested media, t
     Copy the `pnpm add @ice-lab/media` snippet and run it in your project.
   </Step>
   <Step title="Ingest your first call">
-    Copy the starter snippet, paste your token into `ICELAB_TOKEN`, and run it.
+    Copy the starter snippet, paste your token into `ICELAB_API_KEY`, and run it.
   </Step>
 </Steps>
 
@@ -70,11 +70,11 @@ const client = new IceLabMedia({
 });
 ```
 
-If you call the REST API directly, send the token in the `X-API-Key` header:
+If you call the REST API directly, send the token in the `Authorization` header as a Bearer token:
 
 ```sh
 curl https://api.icelab.sh/api/v1/assets \
-  -H "X-API-Key: $ICELAB_API_KEY"
+  -H "Authorization: Bearer $ICELAB_API_KEY"
 ```
 
 An invalid or revoked token returns the `unauthorized` error code. See the [SDK overview](/sdks/overview) for the full error table.

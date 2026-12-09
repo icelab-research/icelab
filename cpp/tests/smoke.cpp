@@ -6,5 +6,64 @@ int main() {
     request.url = "https://example.com/video.mp4";
     const auto body = icelab::to_json(request);
     const auto error = icelab::IceLabMediaError::network("offline");
+
+    const auto page = nlohmann::json{
+        {"page", 1}, {"limit", 20}, {"total", 42}, {"next_page_token", "tok_2"}
+    }.get<icelab::PageInfo>();
+    if (!page.next_page_token || *page.next_page_token != "tok_2" || !page.has_more) return 1;
+
+    const auto asset = nlohmann::json{
+        {"asset_id", "a1"},
+        {"status", "ready"},
+        {"media_type", "video"},
+        {"source_type", "upload"},
+        {"duration_ms", 12500},
+        {"thumbnail_url", "https://cdn.example/thumb.jpg"},
+        {"thumbnail_status", "ready"},
+        {"types", {"video", "transcript"}},
+        {"metadata", {{"camera", "front"}}}
+    }.get<icelab::Asset>();
+    if (asset.types.size() != 2 || asset.types[0] != icelab::SearchType::Video ||
+        asset.types[1] != icelab::SearchType::Transcript ||
+        asset.media_type != "video" || asset.source_type != "upload" ||
+        asset.duration_ms != 12500 || asset.thumbnail_url != "https://cdn.example/thumb.jpg" ||
+        asset.thumbnail_status != "ready" || asset.custom_metadata != nlohmann::json{{"camera", "front"}} ||
+        asset.metadata.at("asset_id") != "a1") {
+        return 1;
+    }
+
+    const auto hit = nlohmann::json{
+        {"document_id", "doc_1"},
+        {"playback_url", "https://cdn.example/play.mp4"},
+        {"thumbnail_url", "https://cdn.example/hit.jpg"},
+        {"metadata", {{"tag", "demo"}}}
+    }.get<icelab::SearchResult>();
+    if (hit.playback_url != "https://cdn.example/play.mp4" ||
+        hit.clip_url != "https://cdn.example/play.mp4" ||
+        hit.thumbnail_url != "https://cdn.example/hit.jpg" ||
+        hit.custom_metadata != nlohmann::json{{"tag", "demo"}} ||
+        hit.metadata.at("document_id") != "doc_1") {
+        return 1;
+    }
+
+    const auto legacy_hit = nlohmann::json{
+        {"document_id", "doc_2"},
+        {"clip_id", "clip_9"},
+        {"clip_url", "https://cdn.example/legacy.mp4"}
+    }.get<icelab::SearchResult>();
+    if (legacy_hit.playback_url != "https://cdn.example/legacy.mp4" ||
+        legacy_hit.metadata.at("clip_id") != "clip_9" ||
+        legacy_hit.metadata.at("document_id") != "doc_2" ||
+        asset.metadata.at("asset_id") != "a1") {
+        return 1;
+    }
+
+    // decoding into a reused object must not keep the previous custom metadata.
+    auto reused = hit;
+    nlohmann::json{{"document_id", "doc_3"}}.get_to(reused);
+    if (!reused.custom_metadata.is_null()) {
+        return 1;
+    }
+
     return body.at("url") == request.url && error.code == "network_error" ? 0 : 1;
 }

@@ -5,12 +5,21 @@ small wire-format helpers shared by the sync and async clients.
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Mapping, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 from urllib.parse import quote
 
 import httpx
 
-from .errors import IceLabMediaError
+from .errors import IceLabMediaAlertCallbackError, IceLabMediaError
+from .models import (
+    CreateMonitorRequest,
+    ListMonitorEventsParams,
+    MonitorEvent,
+    MonitorEventListResponse,
+)
+
+ALERT_EVENT_PAGE_LIMIT = 100
+ALERT_EVENT_MAX_PAGES = 1000
 
 
 def path_segment(value: str) -> str:
@@ -93,6 +102,72 @@ def decode_response(response: httpx.Response) -> Any:
         )
 
     return body
+
+
+def build_alert_monitor_request(
+    text: str,
+    *,
+    slug: Optional[str] = None,
+    project_id: Optional[str] = None,
+    asset_class: Optional[str] = None,
+    threshold: Optional[float] = None,
+) -> CreateMonitorRequest:
+    """build the monitor creation payload for alert() without dropping optional fields."""
+    request: CreateMonitorRequest = {"text": text}
+    if slug is not None:
+        request["slug"] = slug
+    if project_id is not None:
+        request["project_id"] = project_id
+    if asset_class is not None:
+        request["asset_class"] = asset_class
+    if threshold is not None:
+        request["threshold"] = threshold
+    return request
+
+
+def is_retryable_alert_error(error: BaseException) -> bool:
+    """return true when an alert polling error should be retried."""
+    return not isinstance(error, IceLabMediaAlertCallbackError) and (
+        not isinstance(error, IceLabMediaError)
+        or error.status == 429
+        or error.status >= 500
+    )
+
+
+class MonitorEventPager:
+    """accumulate newest-first monitor events across pages up to a checkpoint."""
+
+    def __init__(self, checkpoint: Optional[str]) -> None:
+        self.checkpoint = checkpoint
+        self.offset = 0
+        self.next_checkpoint: Optional[str] = None
+        self.pending: List[MonitorEvent] = []
+        self.seen: Set[str] = set()
+
+    def next_params(self) -> ListMonitorEventsParams:
+        """query parameters for the next matched-event page."""
+        return {
+            "matched_only": True,
+            "limit": ALERT_EVENT_PAGE_LIMIT,
+            "offset": self.offset,
+        }
+
+    def consume(self, response: MonitorEventListResponse) -> bool:
+        """record one page and return true when pagination is complete."""
+        if self.next_checkpoint is None and response.items:
+            self.next_checkpoint = response.items[0].id
+        for event in response.items:
+            if event.id == self.checkpoint:
+                return True
+            if event.id not in self.seen:
+                self.seen.add(event.id)
+                self.pending.append(event)
+        self.offset += len(response.items)
+        return len(response.items) < ALERT_EVENT_PAGE_LIMIT or self.offset >= response.total
+
+    def finish(self) -> Tuple[List[MonitorEvent], Optional[str]]:
+        """return collected events oldest-first alongside the new checkpoint."""
+        return list(reversed(self.pending)), self.next_checkpoint
 
 
 def _normalize_file_content(value: Any) -> Any:
