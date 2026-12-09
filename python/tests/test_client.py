@@ -214,6 +214,37 @@ class IceLabMediaClientTests(unittest.TestCase):
             },
         )
 
+    def test_search_supports_composite_and_image_only_queries(self) -> None:
+        bodies = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            bodies.append(json.loads(request.read()))
+            return httpx.Response(
+                200,
+                json={
+                    "search_query_id": "search_img",
+                    "results": [],
+                    "page_info": {"total": 0, "page": 1, "limit": 10},
+                },
+            )
+
+        client = IceLabMedia(
+            base_url=API_BASE_URL,
+            api_key="sk_test",
+            transport=httpx.MockTransport(handler),
+        )
+
+        client.search({"query": "wearing this jacket", "image_b64": "aGVsbG8="})
+        client.search({"image_url": "https://example.com/ref.jpg"})
+
+        self.assertEqual(
+            bodies,
+            [
+                {"query": "wearing this jacket", "image_b64": "aGVsbG8="},
+                {"image_url": "https://example.com/ref.jpg"},
+            ],
+        )
+
     def test_path_params_are_encoded(self) -> None:
         seen = {}
 

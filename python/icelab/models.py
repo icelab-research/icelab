@@ -81,8 +81,11 @@ class ListAssetsParams(TypedDict, total=False):
     limit: int
 
 
-class _SearchOptional(TypedDict, total=False):
+class SearchRequest(TypedDict, total=False):
     run_ids: List[str]
+    query: str
+    image_url: str
+    image_b64: str
     types: List[MediaSearchType]
     asset_ids: List[str]
     asset_class: str
@@ -92,10 +95,6 @@ class _SearchOptional(TypedDict, total=False):
     threshold: float
     page: int
     limit: int
-
-
-class SearchRequest(_SearchOptional):
-    query: str
 
 
 class PollTaskOptions(TypedDict, total=False):
