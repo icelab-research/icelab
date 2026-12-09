@@ -5,21 +5,21 @@ description: "@ice-lab/media TypeScript SDK reference: create a client, ingest a
 
 `@ice-lab/media` — requires a runtime with `fetch`, `FormData`, and `Blob`.
 
-Current version: `0.4.0`. Pin it while the API is moving.
+Current version: `0.5.0`. Pin it while the API is moving.
 
 ## Install
 
 <CodeGroup>
 ```sh pnpm
-pnpm add @ice-lab/media@0.4.0
+pnpm add @ice-lab/media@0.5.0
 ```
 
 ```sh npm
-npm install @ice-lab/media@0.4.0
+npm install @ice-lab/media@0.5.0
 ```
 
 ```sh bun
-bun add @ice-lab/media@0.4.0
+bun add @ice-lab/media@0.5.0
 ```
 </CodeGroup>
 
@@ -65,11 +65,13 @@ const { task_id } = await client.ingest({
   source: "s3",
   asset_id: "call_001",
   asset_class: "customer_acme",
-  s3_key: "calls/customer_acme/001.mp3",
+  bucket_key: "calls/customer_acme/001.mp3",
   media_type: "audio",
   types: ["audio", "transcript"],
 });
 ```
+
+`s3_key` is still accepted as a deprecated alias for `bucket_key`.
 
 ### From a file
 
@@ -106,9 +108,11 @@ const { task_id } = await client.ingest({
 type IngestResponse = {
   asset_id: string;
   task_id: string;
-  status: "pending";
+  status: "pending" | "indexing" | "ready" | "failed";
 };
 ```
+
+A file upload that matches an asset you already ingested returns that asset's existing task, so `status` may already be past `"pending"`.
 
 ## Tasks
 
@@ -191,7 +195,7 @@ const { results } = await client.search({
 
 | Field | Required | |
 | --- | --- | --- |
-| `query` | Yes | Natural language. |
+| `query` | No | Natural language. Required unless `image_url`, `image_b64`, or `clip_ref` is set. |
 | `types` | No | `"audio"`, `"video"`, `"transcript"`. Searches all if omitted. |
 | `asset_class` | No | Restrict to one logical group. |
 | `asset_ids` | No | Restrict to a specific set of assets. |
@@ -199,6 +203,32 @@ const { results } = await client.search({
 | `threshold` | No | `0.0`–`1.0`. Default `0.5`. Higher = fewer, more confident results. |
 | `page` | No | Page number. |
 | `limit` | No | Results per page. Max 50. |
+| `image_url` / `image_b64` | No | Search with an image, by URL or as base64 bytes (no `data:` prefix). Combines with `query` when both are set. |
+| `clip_ref` | No | `{ video_id, start_ms, end_ms }`. Finds moments like this clip of an indexed asset. `video_id` is the source result's `document_id`. |
+| `feedback` | No | `{ positive_ids?, negative_ids? }`. `clip_id` or `document_id` values from earlier results marked relevant or not. The search moves toward the positives. |
+| `accuracy` | No | `"fast"` (default) or `"high"`, which adds a slower rerank pass. |
+| `answer` | No | When `true`, the response includes a `grounded_answer` with cited moments. |
+| `group_by_episode` | No | Keep the best hit per episode and return similar hits as `clusters`. |
+| `exclude_source_episode` | No | With `clip_ref`, leave out hits from the clip's own episode. |
+| `export_format` | No | `"json"` (default) or `"lerobot_jsonl"`. |
+
+These fields are additive. A request without them behaves as before, and the API leaves the matching response fields (`provenance` and `deep_links` per result, `heatbar`, `clusters` and `grounded_answer` on the response) out when they don't apply.
+
+### Streaming search
+
+`searchStream(request)` sends the search with `stream: true` and yields server-sent events as they arrive. Fast retrieval hits come first, then rerank or answer events when you set `accuracy: "high"` or `answer: true`. Each event is `{ event, data }`, with `data` parsed as JSON when it is JSON.
+
+```ts
+for await (const { event, data } of client.searchStream({
+  query: "gripper drops the cup",
+  accuracy: "high",
+  answer: true,
+})) {
+  console.log(event, data);
+}
+```
+
+`search()` throws a `TypeError` when you pass `stream: true`. `searchStream()` doesn't support `export_format: "lerobot_jsonl"`; use `search()` for that.
 
 ### Result shape
 
