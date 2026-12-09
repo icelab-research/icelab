@@ -1,6 +1,6 @@
 ---
 title: "Introduction"
-description: "What's Raidzero"
+description: "What's Ice Lab"
 ---
 **We make voice AI better.**
 
@@ -12,13 +12,13 @@ You do not need to build your own transcript store, embedding pipeline, or media
   These docs cover version `0.4.0`. We are iterating quickly, so pin your SDK version and expect breaking changes between versions until the API settles.
 </Warning>
 
-Search is where we start. Next up is benchmarking and toolings for voice AI systems.
+Search is where we start. Next up is benchmarking and tooling for voice AI systems.
 
 ## What you can build with our media SDKs. 
 
-- Search all audio by topic, objection, or feature request as humanly possible **"Where does customers got impatient?"**, or **When did security guard left their work station?".
+- Search all audio by topic, objection, or feature request as humanly possible **"Where did customers get impatient?"**, or **"When did the security guard leave their work station?"**.
 - Find calls where your AI interrupted the caller, spoke too slowly, or repeated itself.
-- Find specifc content within a video even when nobody is talking.
+- Find specific content within a video even when nobody is talking.
 - Build compliance review, QA workflows, or knowledge bases on top of your audio or video archive.
 
 
@@ -26,7 +26,7 @@ Search is where we start. Next up is benchmarking and toolings for voice AI syst
 
 <Steps>
   <Step title="Ingest">
-    Send a URL, authenticate us to your bucket via S3 key, or file upload with your `asset_id` (more details about [asset_id]() and [asset_class](#)). The API returns a `task_id` immediately.
+    Send a URL, authenticate us to your bucket via S3 key, or file upload with your `asset_id` (more details about [asset_id](/how-it-works#assets-start-in-your-system) and [asset_class](/how-it-works#asset-classes-define-search-scope)). The API returns a `task_id` immediately.
   </Step>
   <Step title="Index">
     Poll the task until it reaches `ready`. Indexing runs in the background.
