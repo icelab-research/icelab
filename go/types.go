@@ -44,9 +44,13 @@ type Asset struct {
 	Metadata        map[string]string `json:"metadata,omitempty"`
 	MetadataValues  map[string]any    `json:"-"`
 	DurationMs      *int64            `json:"duration_ms,omitempty"`
-	ThumbnailURL    string            `json:"thumbnail_url,omitempty"`
-	ThumbnailStatus string            `json:"thumbnail_status,omitempty"`
-	CreatedAt       string            `json:"created_at"`
+	ThumbnailURL      string            `json:"thumbnail_url,omitempty"`
+	ThumbnailStatus   string            `json:"thumbnail_status,omitempty"`
+	PlaybackURL       string            `json:"playback_url,omitempty"`
+	PlaybackExpiresAt string            `json:"playback_expires_at,omitempty"`
+	HlsURL            string            `json:"hls_url,omitempty"`
+	HlsExpiresAt      string            `json:"hls_expires_at,omitempty"`
+	CreatedAt         string            `json:"created_at"`
 	UpdatedAt       string            `json:"updated_at"`
 }
 
@@ -192,6 +196,8 @@ type SearchResult struct {
 	MatchType    string  `json:"match_type"`
 	Text         string  `json:"text,omitempty"`
 	ThumbnailURL string  `json:"thumbnail_url,omitempty"`
+	PlaybackURL  string  `json:"playback_url,omitempty"`
+	HlsURL       string  `json:"hls_url,omitempty"`
 	ClipURL      string  `json:"clip_url,omitempty"`
 }
 

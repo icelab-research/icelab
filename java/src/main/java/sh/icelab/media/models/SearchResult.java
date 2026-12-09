@@ -15,6 +15,8 @@ public class SearchResult {
     @JsonProperty("match_type")    private String matchType;
     private String text;
     @JsonProperty("thumbnail_url") private String thumbnailUrl;
+    @JsonProperty("playback_url")  private String playbackUrl;
+    @JsonProperty("hls_url")       private String hlsUrl;
     @JsonProperty("clip_url")      private String clipUrl;
 
     public String getRunId() { return runId; }
@@ -28,5 +30,7 @@ public class SearchResult {
     public String getMatchType()    { return matchType; }
     public String getText()         { return text; }
     public String getThumbnailUrl() { return thumbnailUrl; }
+    public String getPlaybackUrl()  { return playbackUrl; }
+    public String getHlsUrl()       { return hlsUrl; }
     public String getClipUrl()      { return clipUrl; }
 }

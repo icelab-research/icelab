@@ -77,6 +77,10 @@ data class Asset(
     @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
     @SerialName("thumbnail_status") val thumbnailStatus: String? = null,
     val metadataValues: JsonObject? = metadata?.let(::stringMetadataToJson),
+    @SerialName("playback_url") val playbackUrl: String? = null,
+    @SerialName("playback_expires_at") val playbackExpiresAt: String? = null,
+    @SerialName("hls_url") val hlsUrl: String? = null,
+    @SerialName("hls_expires_at") val hlsExpiresAt: String? = null,
 ) {
     val assetId: String get() = id
 }
@@ -97,6 +101,10 @@ private data class AssetWire(
     val types: List<SearchMatchType> = emptyList(),
     @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
     @SerialName("thumbnail_status") val thumbnailStatus: String? = null,
+    @SerialName("playback_url") val playbackUrl: String? = null,
+    @SerialName("playback_expires_at") val playbackExpiresAt: String? = null,
+    @SerialName("hls_url") val hlsUrl: String? = null,
+    @SerialName("hls_expires_at") val hlsExpiresAt: String? = null,
 )
 
 object AssetSerializer : KSerializer<Asset> {
@@ -126,6 +134,10 @@ object AssetSerializer : KSerializer<Asset> {
             thumbnailUrl = wire.thumbnailUrl,
             thumbnailStatus = wire.thumbnailStatus,
             metadataValues = wire.metadata,
+            playbackUrl = wire.playbackUrl,
+            playbackExpiresAt = wire.playbackExpiresAt,
+            hlsUrl = wire.hlsUrl,
+            hlsExpiresAt = wire.hlsExpiresAt,
         )
     }
 
@@ -158,6 +170,10 @@ object AssetSerializer : KSerializer<Asset> {
                 types = value.types,
                 thumbnailUrl = value.thumbnailUrl,
                 thumbnailStatus = value.thumbnailStatus,
+                playbackUrl = value.playbackUrl,
+                playbackExpiresAt = value.playbackExpiresAt,
+                hlsUrl = value.hlsUrl,
+                hlsExpiresAt = value.hlsExpiresAt,
             ),
         )
     }
@@ -254,6 +270,8 @@ data class SearchResult(
     @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
     @SerialName("clip_url")      val clipUrl: String? = null,
     @SerialName("run_id")        val runId: String? = null,
+    @SerialName("playback_url")  val playbackUrl: String? = null,
+    @SerialName("hls_url")       val hlsUrl: String? = null,
 )
 
 @Serializable

@@ -136,6 +136,10 @@ class Asset:
     duration_ms: Optional[int] = None
     thumbnail_url: Optional[str] = None
     thumbnail_status: Optional[str] = None
+    playback_url: Optional[str] = None
+    playback_expires_at: Optional[str] = None
+    hls_url: Optional[str] = None
+    hls_expires_at: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "Asset":
@@ -153,6 +157,10 @@ class Asset:
             duration_ms=d.get("duration_ms"),
             thumbnail_url=d.get("thumbnail_url"),
             thumbnail_status=d.get("thumbnail_status"),
+            playback_url=d.get("playback_url"),
+            playback_expires_at=d.get("playback_expires_at"),
+            hls_url=d.get("hls_url"),
+            hls_expires_at=d.get("hls_expires_at"),
             created_at=d["created_at"],
             updated_at=d["updated_at"],
         )
@@ -219,6 +227,8 @@ class SearchResult:
     project_id: Optional[str] = None
     clip_url: Optional[str] = None
     run_id: Optional[str] = None
+    playback_url: Optional[str] = None
+    hls_url: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SearchResult":
@@ -236,6 +246,8 @@ class SearchResult:
             text=d.get("text"),
             thumbnail_url=d.get("thumbnail_url"),
             clip_url=d.get("clip_url"),
+            playback_url=d.get("playback_url"),
+            hls_url=d.get("hls_url"),
         )
 
 

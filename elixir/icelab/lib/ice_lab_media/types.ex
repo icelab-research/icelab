@@ -43,6 +43,10 @@ defmodule IceLabMedia.Types do
 
   @typedoc "a single asset stored in the library"
   @type asset :: %{
+          optional(:playback_url) => String.t() | nil,
+          optional(:playback_expires_at) => String.t() | nil,
+          optional(:hls_url) => String.t() | nil,
+          optional(:hls_expires_at) => String.t() | nil,
           asset_id: String.t(),
           filename: String.t() | nil,
           project_id: String.t() | nil,
@@ -137,6 +141,8 @@ defmodule IceLabMedia.Types do
   @typedoc "a single match returned by the search endpoint"
   @type search_result :: %{
           optional(:run_id) => String.t() | nil,
+          optional(:playback_url) => String.t() | nil,
+          optional(:hls_url) => String.t() | nil,
           document_id: String.t(),
           asset_id: String.t() | nil,
           asset_class: String.t() | nil,

@@ -30,6 +30,12 @@ export type Asset = {
   duration_ms?: number;
   thumbnail_url?: string;
   thumbnail_status?: "pending" | "ready" | "not_applicable";
+  playback_url?: string | null;
+  playback_expires_at?: string | null;
+  /** self-contained 1-hour signed HLS (`playlist.m3u8`) URL when ready */
+  hls_url?: string;
+  /** rfc 3339; when `hls_url` expires */
+  hls_expires_at?: string;
   created_at: string;
   updated_at: string;
 };
@@ -228,6 +234,22 @@ export type SearchDeepLinks = {
   rerun_url?: string;
 };
 
+/** one camera angle of a synchronized multi-camera capture returned on a search hit. */
+export type SearchCameraView = {
+  camera_id?: string | null;
+  document_id: string;
+  asset_id?: string;
+  start_ms: number;
+  end_ms: number;
+  clock_offset_ms?: number;
+  duration_ms?: number | null;
+  playback_url?: string;
+  /** self-contained 1-hour signed HLS (`playlist.m3u8`) URL for fast byte-range seeking */
+  hls_url?: string;
+  thumbnail_url?: string;
+  score?: number;
+};
+
 /** a group of visually similar clips, matching `media::timeline_search::FailureCluster`. */
 export type SearchCluster = {
   cluster_id: number;
@@ -277,10 +299,14 @@ export type SearchResult = {
   text?: string;
   thumbnail_url?: string;
   playback_url?: string;
+  /** self-contained 1-hour signed HLS (`playlist.m3u8`) URL for fast byte-range seeking */
+  hls_url?: string;
   clip_url?: string;
   model?: string;
   provenance?: SearchProvenance[];
   deep_links?: SearchDeepLinks;
+  /** synchronized camera views when the matched video belongs to a multi-cam capture group */
+  views?: SearchCameraView[];
 };
 
 export type SearchProcessingProgress = {
