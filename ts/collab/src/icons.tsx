@@ -152,3 +152,31 @@ export function IconCode({ size = 14 }: IconProps) {
     </svg>
   );
 }
+
+export function IconGrip({ size = 12, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 12 16"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="3.5" cy="3.5" r="1.2" />
+      <circle cx="8.5" cy="3.5" r="1.2" />
+      <circle cx="3.5" cy="8" r="1.2" />
+      <circle cx="8.5" cy="8" r="1.2" />
+      <circle cx="3.5" cy="12.5" r="1.2" />
+      <circle cx="8.5" cy="12.5" r="1.2" />
+    </svg>
+  );
+}
+
+export function IconMinus({ size = 12, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <path d="M5 12h14" />
+    </svg>
+  );
+}

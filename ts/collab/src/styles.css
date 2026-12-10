@@ -49,6 +49,36 @@
   }
 }
 
+@keyframes ilc-dock-expand {
+  0% {
+    opacity: 0.7;
+    transform: var(--ilc-base-tx, translateX(-50%)) scaleX(0.32) scaleY(0.88);
+  }
+  62% {
+    opacity: 1;
+    transform: var(--ilc-base-tx, translateX(-50%)) scaleX(1.03) scaleY(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: var(--ilc-base-tx, translateX(-50%)) scaleX(1) scaleY(1);
+  }
+}
+
+@keyframes ilc-dock-shrink {
+  0% {
+    opacity: 0.75;
+    transform: var(--ilc-base-tx, translateX(-50%)) scale(1.35, 0.82);
+  }
+  60% {
+    opacity: 1;
+    transform: var(--ilc-base-tx, translateX(-50%)) scale(0.92, 1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: var(--ilc-base-tx, translateX(-50%)) scale(1, 1);
+  }
+}
+
 /* Comment mode cursor & hover outline across host page */
 html[data-icelab-comment-mode="true"],
 html[data-icelab-comment-mode="true"] body,
@@ -87,7 +117,7 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
 }
 
 [data-icelab-collab="true"] button {
-  font: inherit;
+  font-family: inherit;
   border: 0;
   background: transparent;
   color: inherit;
@@ -619,36 +649,134 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
   flex-shrink: 0;
 }
 
-/* Floating obsidian bottom toolbar */
+/* Floating obsidian bottom toolbar (original 42px height, sleek smaller text/icons, spring morph & drag) */
 .ilc-toolbar {
   position: fixed;
   bottom: 20px;
   left: 50%;
-  transform: translateX(-50%);
+  --ilc-base-tx: translateX(-50%);
+  transform: var(--ilc-base-tx);
   z-index: 9995;
   display: flex;
   align-items: center;
+  height: 42px;
   background: #0a0a0a;
   color: #fafafa;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22), 0 4px 12px rgba(0, 0, 0, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.22), 0 3px 10px rgba(0, 0, 0, 0.12);
+  touch-action: none;
+  will-change: transform, left, top;
+}
+
+.ilc-toolbar[data-custom-pos="true"] {
+  --ilc-base-tx: translateX(0px);
+}
+
+.ilc-toolbar[data-morph="expand"] {
+  animation: ilc-dock-expand 340ms cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.ilc-toolbar[data-morph="shrink"] {
+  animation: ilc-dock-shrink 320ms cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.ilc-toolbar[data-dragging="true"] {
+  user-select: none;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34), 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+.ilc-toolbar-minimized {
+  width: 42px;
+  height: 42px;
+  justify-content: center;
+  padding: 0;
+  cursor: grab;
+  transition:
+    background-color 140ms ease-out,
+    border-color 140ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.ilc-toolbar-minimized:hover {
+  background: #141416;
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.ilc-toolbar-minimized[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.ilc-min-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #10b981;
+}
+
+.ilc-min-dot[data-muted="true"] {
+  background: #52525b;
+}
+
+.ilc-min-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #dfff00;
+  color: #090a0a;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  border: 1px solid #0a0a0a;
+}
+
+.ilc-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 40px;
+  color: #71717a;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: grab;
+  flex-shrink: 0;
+}
+
+.ilc-drag-handle:hover {
+  color: #e4e4e7;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ilc-toolbar[data-dragging="true"] .ilc-drag-handle {
+  cursor: grabbing;
+  color: #ffffff;
 }
 
 .ilc-presence {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 5px;
+  height: 40px;
+  padding: 0 10px;
   border-right: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 12.5px;
+  font-size: 10px;
   color: #a1a1aa;
 }
 
 .ilc-pulse-wrap {
   position: relative;
   display: flex;
-  width: 8px;
-  height: 8px;
+  width: 5px;
+  height: 5px;
 }
 
 .ilc-pulse-ring {
@@ -662,8 +790,8 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
 
 .ilc-pulse-dot {
   position: relative;
-  width: 8px;
-  height: 8px;
+  width: 5px;
+  height: 5px;
   border-radius: 9999px;
   background: #10b981;
 }
@@ -681,30 +809,33 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 14px;
+  height: 14px;
   border-radius: 9999px;
-  border: 2px solid #0070f3;
+  border: 1px solid #0070f3;
   background: #18181b;
   overflow: hidden;
-  font-size: 9px;
+  font-size: 6.5px;
   font-weight: 700;
   color: #ffffff;
 }
 
 .ilc-stack-item + .ilc-stack-item {
-  margin-left: -6px;
+  margin-left: -4px;
 }
 
 .ilc-tool-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: 5px;
+  height: 40px;
+  padding: 0 11px;
   border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 500;
+  letter-spacing: 0.015em;
   color: #a1a1aa !important;
+  white-space: nowrap;
 }
 
 .ilc-tool-btn:last-child {
@@ -727,13 +858,13 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
 }
 
 .ilc-kbd {
-  margin-left: 2px;
-  padding: 0 4px;
+  margin-left: 1px;
+  padding: 0 3px;
   border: 1px solid currentColor;
-  opacity: 0.55;
+  opacity: 0.45;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 10.5px;
-  line-height: 1.4;
+  font-size: 8px;
+  line-height: 1.3;
 }
 
 .ilc-count {
@@ -753,7 +884,8 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
   .ilc-composer-wrap,
   .ilc-fmt-bar,
   .ilc-popover-bottom,
-  .ilc-pulse-ring {
+  .ilc-pulse-ring,
+  .ilc-toolbar {
     animation: none !important;
     transition: none !important;
   }
