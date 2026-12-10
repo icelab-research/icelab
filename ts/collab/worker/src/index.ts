@@ -108,10 +108,13 @@ export class CollabRoom extends DurableObject<Env> {
   private listComments() {
     const rows = this.ctx.storage.sql
       .exec<CommentRow>(
-        `SELECT id, page_path, anchor_id, excerpt, author_name, author_avatar, author_color, is_verified, resolved, body, created_at
-         FROM collab_comments
-         ORDER BY created_at ASC
-         LIMIT 250`,
+        // the newest 250, oldest first, so a busy page still shows new threads.
+        `SELECT * FROM (
+           SELECT id, page_path, anchor_id, excerpt, author_name, author_avatar, author_color, is_verified, resolved, body, created_at
+           FROM collab_comments
+           ORDER BY created_at DESC
+           LIMIT 250
+         ) ORDER BY created_at ASC`,
       )
       .toArray();
     return rows.map((row) => ({
@@ -233,8 +236,12 @@ export class CollabRoom extends DurableObject<Env> {
       if (!pagePath || !anchorId || !body || body.length > 2000) return;
 
       const meta = ws.deserializeAttachment() as PeerAttachment | null;
+      // keep the author's own id so their tabs drop the echo as a duplicate.
+      const clientId = typeof rawComment.id === "string" ? rawComment.id : "";
       const comment = {
-        id: crypto.randomUUID(),
+        id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientId)
+          ? clientId.toLowerCase()
+          : crypto.randomUUID(),
         page_path: pagePath,
         anchor_id: anchorId,
         excerpt:
@@ -253,8 +260,8 @@ export class CollabRoom extends DurableObject<Env> {
         created_at: new Date().toISOString(),
       };
 
-      this.ctx.storage.sql.exec(
-        `INSERT INTO collab_comments (id, page_path, anchor_id, excerpt, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
+      const insert = this.ctx.storage.sql.exec(
+        `INSERT OR IGNORE INTO collab_comments (id, page_path, anchor_id, excerpt, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         comment.id,
         comment.page_path,
@@ -267,6 +274,8 @@ export class CollabRoom extends DurableObject<Env> {
         comment.body,
         comment.created_at,
       );
+      // an id already taken is a replay, not a new comment.
+      if (insert.rowsWritten === 0) return;
 
       this.broadcast({ type: "comment:created", comment });
       return;

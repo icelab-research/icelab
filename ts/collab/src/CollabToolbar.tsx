@@ -55,6 +55,47 @@ function hashColor(seed: string, palette: string[]) {
   return palette[h % palette.length] ?? "#0070f3";
 }
 
+// playful guest names so anonymous readers feel like people, e.g. "Lazy Dunky"
+const GUEST_ADJECTIVES = [
+  "Lazy", "Sleepy", "Wobbly", "Sneaky", "Grumpy", "Fluffy", "Cheeky", "Soggy",
+  "Bouncy", "Dizzy", "Clumsy", "Spicy", "Sassy", "Jolly", "Crispy", "Fuzzy",
+];
+const GUEST_NOUNS = [
+  "Dunky", "Noodle", "Pickle", "Waffle", "Biscuit", "Goblin", "Muffin", "Potato",
+  "Penguin", "Walrus", "Gecko", "Llama", "Pretzel", "Dumpling", "Wombat", "Taco",
+];
+
+function guestName(seed: string) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  const adjective = GUEST_ADJECTIVES[h % GUEST_ADJECTIVES.length];
+  const noun = GUEST_NOUNS[Math.floor(h / GUEST_ADJECTIVES.length) % GUEST_NOUNS.length];
+  return `${adjective} ${noun}`;
+}
+
+function StackAvatar({
+  name,
+  avatar,
+  color,
+  zIndex,
+}: {
+  name: string;
+  avatar: string | null | undefined;
+  color: string;
+  zIndex: number;
+}) {
+  return (
+    <span className="ilc-stack-item" style={{ zIndex }} tabIndex={0} aria-label={name}>
+      <span className="ilc-stack-face" style={{ background: color }}>
+        {avatar ? <img src={avatar} alt="" className="ilc-avatar-img" /> : getInitials(name)}
+      </span>
+      <span className="ilc-stack-tip" role="tooltip">
+        {name}
+      </span>
+    </span>
+  );
+}
+
 function getInitials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "V";
@@ -266,7 +307,7 @@ export function CollabToolbar({
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
-  const displayName = identity?.name || (selfId ? `Visitor ${selfId.slice(0, 3)}` : "Visitor");
+  const displayName = identity?.name || (selfId ? guestName(selfId) : "Visitor");
   const displayNameRef = useRef(displayName);
   displayNameRef.current = displayName;
 
@@ -964,7 +1005,7 @@ export function CollabToolbar({
       page_path: pagePath,
       anchor_id: activeTarget.anchorId,
       excerpt: activeTarget.excerpt,
-      author_name: identity?.name || "Visitor",
+      author_name: displayName,
       author_avatar: identity?.avatar ?? null,
       author_color: selfColor,
       is_verified: Boolean(identity?.verified ?? identity),
@@ -1539,39 +1580,38 @@ export function CollabToolbar({
             <IconGrip size={9} />
           </div>
 
-          <div
-            title={`${activeCount} active reader${activeCount === 1 ? "" : "s"} on this page`}
-            className="ilc-presence"
-          >
+          <div className="ilc-presence">
             <span className="ilc-pulse-wrap">
               {showLiveCursors ? <span className="ilc-pulse-ring" /> : null}
               <span className="ilc-pulse-dot" data-muted={showLiveCursors ? "false" : "true"} />
             </span>
             <div className="ilc-avatar-stack">
-              <span className="ilc-stack-item" style={{ borderColor: selfColor }}>
-                {identity?.avatar ? (
-                  <img src={identity.avatar} alt="" className="ilc-avatar-img" />
-                ) : (
-                  getInitials(displayName)
-                )}
-              </span>
+              <StackAvatar
+                name={`${displayName} (you)`}
+                avatar={identity?.avatar}
+                color={selfColor}
+                zIndex={4}
+              />
               {showLiveCursors
-                ? peerList.slice(0, 3).map((peer) => (
-                    <span
-                      key={peer.id}
-                      className="ilc-stack-item"
-                      style={{ borderColor: peer.color }}
-                    >
-                      {peer.avatar ? (
-                        <img src={peer.avatar} alt="" className="ilc-avatar-img" />
-                      ) : (
-                        getInitials(peer.name)
-                      )}
-                    </span>
-                  ))
+                ? peerList
+                    .slice(0, 3)
+                    .map((peer, i) => (
+                      <StackAvatar
+                        key={peer.id}
+                        name={peer.name}
+                        avatar={peer.avatar}
+                        color={peer.color}
+                        zIndex={3 - i}
+                      />
+                    ))
                 : null}
             </div>
-            <span className="ilc-count ilc-hide-sm">{activeCount}</span>
+            <span
+              className="ilc-count ilc-hide-sm"
+              title={`${activeCount} active reader${activeCount === 1 ? "" : "s"} on this page`}
+            >
+              {activeCount}
+            </span>
           </div>
 
           <button
