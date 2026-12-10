@@ -1,6 +1,6 @@
 {
   "name": "@ice-lab/collab",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Drop-in multiplayer cursors, live presence, and pinned comments toolbar for React apps, backed by Cloudflare Durable Objects",
   "license": "MIT",
   "author": "Ice Lab",
