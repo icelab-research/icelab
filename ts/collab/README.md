@@ -101,7 +101,7 @@ export function RootLayout({
 | Prop | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `room` | `string` | `window.location.pathname` | Room or page identifier used to scope cursors, presence, and comments. |
-| `wsUrl` | `string` | `undefined` | Cloudflare Durable Object Worker base URL (e.g. `wss://collab.example.com`). Connects to `${wsUrl}/ws?path=${encodeURIComponent(room)}`. Falls back to multi-tab `BroadcastChannel` + `localStorage` when omitted. |
+| `wsUrl` | `string` | `undefined` | Cloudflare Durable Object Worker or [self-hosted WebSocket server](#self-hosted-websocket-server) base URL (e.g. `wss://collab.example.com`). Connects to `${wsUrl}/ws?path=${encodeURIComponent(room)}`. Falls back to multi-tab `BroadcastChannel` + `localStorage` when omitted. |
 | `user` | `CollabUser \| (() => Promise<CollabUser \| null>)` | `undefined` | Signed-in user identity (`{ id?, name, avatar?, verified? }`) or async resolver. Guests can always comment when omitted or `null`. |
 | `brandBadge` | `string` | `"ICE LAB"` | Short badge rendered next to verified signed-in authors (`is_verified: true`). |
 | `highlightSelector` | `string` | `'figure, pre, [role="tabpanel"], [role="tablist"], table, blockquote, h1, h2, h3, p, li, .not-prose > div, nav a'` | CSS selector for block elements softly highlighted on hover in Comment mode. Clicking outside matched elements still pins at the exact cursor coordinate. |
@@ -233,6 +233,136 @@ export default {
   },
 };
 ```
+
+## Self-hosted WebSocket server
+
+Not on Cloudflare? `wsUrl` accepts any WebSocket server that speaks the same small JSON protocol as `worker/`. The client opens `${wsUrl}/ws?path=<room>` and expects:
+
+| Direction | Message |
+| :--- | :--- |
+| server → client (on connect) | `{ type: "init", comments, peers }` |
+| client → server | `{ type: "join", peer }` → server broadcasts `{ type: "peers", peers }` to the room |
+| client → server | `{ type: "cursor", x, y, mode, hoveredAnchor }` → server sends `{ type: "cursor", peerId, name, avatar, color, isVerified, x, y, mode, hoveredAnchor }` to everyone else |
+| client → server | `{ type: "comment:created", comment }` → server stores it and broadcasts `{ type: "comment:created", comment }` |
+| client → server | `{ type: "comment:resolve", anchorId, resolved }` → server broadcasts `{ type: "comment:resolved", anchorId, resolved }` |
+
+On disconnect, broadcast `{ type: "peers", peers }` again. A complete single-file server for [Bun](https://bun.sh) with SQLite persistence and no dependencies:
+
+```ts
+// server.ts — self-hosted collab server (Bun + SQLite), same protocol as worker/
+import { Database } from "bun:sqlite";
+import type { ServerWebSocket } from "bun";
+
+type Peer = { id: string; name: string; avatar: string | null; color: string; isVerified: boolean };
+type Socket = ServerWebSocket<{ room: string; peer?: Peer }>;
+
+const db = new Database(process.env.COLLAB_DB ?? "collab.sqlite");
+db.run(`CREATE TABLE IF NOT EXISTS collab_comments (
+  id TEXT PRIMARY KEY, page_path TEXT NOT NULL, anchor_id TEXT NOT NULL,
+  excerpt TEXT NOT NULL DEFAULT '', author_name TEXT NOT NULL, author_avatar TEXT,
+  author_color TEXT NOT NULL, is_verified INTEGER NOT NULL DEFAULT 0,
+  resolved INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, created_at TEXT NOT NULL)`);
+
+const rooms = new Map<string, Set<Socket>>();
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const color = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : "#0070f3");
+
+function comments(room: string) {
+  return db
+    .query("SELECT * FROM collab_comments WHERE page_path = ? ORDER BY created_at LIMIT 250")
+    .all(room)
+    .map((row: any) => ({ ...row, is_verified: !!row.is_verified, resolved: !!row.resolved }));
+}
+
+function peers(room: string) {
+  return [...(rooms.get(room) ?? [])].flatMap((ws) => (ws.data.peer ? [ws.data.peer] : []));
+}
+
+function broadcast(room: string, payload: unknown, except?: Socket) {
+  const frame = JSON.stringify(payload);
+  for (const ws of rooms.get(room) ?? []) if (ws !== except) ws.send(frame);
+}
+
+Bun.serve<{ room: string; peer?: Peer }, never>({
+  port: Number(process.env.PORT ?? 8787),
+  fetch(req, server) {
+    const url = new URL(req.url);
+    const room = url.searchParams.get("path")?.replace(/\/+$/, "") || "/";
+    if (!room.startsWith("/") || room.length > 200) return new Response("invalid_path", { status: 400 });
+    // add an Origin check / auth here before upgrading
+    if (url.pathname === "/ws" && server.upgrade(req, { data: { room } })) return;
+    return new Response("Not found", { status: 404 });
+  },
+  websocket: {
+    open(ws) {
+      if (!rooms.has(ws.data.room)) rooms.set(ws.data.room, new Set());
+      rooms.get(ws.data.room)!.add(ws);
+      ws.send(JSON.stringify({ type: "init", comments: comments(ws.data.room), peers: peers(ws.data.room) }));
+    },
+    message(ws, raw) {
+      if (typeof raw !== "string" || raw.length > 8192) return;
+      let msg: any;
+      try { msg = JSON.parse(raw); } catch { return; }
+      const { room } = ws.data;
+
+      if (msg.type === "join" && msg.peer) {
+        ws.data.peer = {
+          id: str(msg.peer.id, 32) || crypto.randomUUID().slice(0, 8),
+          name: str(msg.peer.name, 80) || "Visitor",
+          avatar: str(msg.peer.avatar, 512).startsWith("https://") ? str(msg.peer.avatar, 512) : null,
+          color: color(msg.peer.color),
+          isVerified: false, // only trust this after checking your own session
+        };
+        broadcast(room, { type: "peers", peers: peers(room) });
+      } else if (msg.type === "cursor" && ws.data.peer && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+        const { id, ...peer } = ws.data.peer;
+        broadcast(room, {
+          type: "cursor", peerId: id, ...peer,
+          x: Math.min(1, Math.max(0, msg.x)), y: Math.min(100000, Math.max(0, msg.y)),
+          mode: msg.mode === "comment" ? "comment" : "select",
+          hoveredAnchor: str(msg.hoveredAnchor, 120) || null,
+        }, ws);
+      } else if (msg.type === "comment:created" && msg.comment) {
+        const body = str(msg.comment.body, 2001);
+        const anchor = str(msg.comment.anchor_id, 120);
+        if (!body || body.length > 2000 || !anchor) return;
+        const peer = ws.data.peer;
+        const comment = {
+          id: crypto.randomUUID(), page_path: room, anchor_id: anchor,
+          excerpt: str(msg.comment.excerpt, 140), author_name: peer?.name ?? "Visitor",
+          author_avatar: peer?.avatar ?? null, author_color: peer?.color ?? "#0070f3",
+          is_verified: peer?.isVerified ?? false, resolved: false, body,
+          created_at: new Date().toISOString(),
+        };
+        db.query(`INSERT INTO collab_comments VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`).run(
+          comment.id, room, anchor, comment.excerpt, comment.author_name, comment.author_avatar,
+          comment.author_color, comment.is_verified ? 1 : 0, body, comment.created_at,
+        );
+        broadcast(room, { type: "comment:created", comment });
+      } else if (msg.type === "comment:resolve" && str(msg.anchorId, 120)) {
+        const anchorId = str(msg.anchorId, 120);
+        db.query("UPDATE collab_comments SET resolved = ? WHERE page_path = ? AND anchor_id = ?")
+          .run(msg.resolved ? 1 : 0, room, anchorId);
+        broadcast(room, { type: "comment:resolved", anchorId, resolved: !!msg.resolved });
+      }
+    },
+    close(ws) {
+      rooms.get(ws.data.room)?.delete(ws);
+      broadcast(ws.data.room, { type: "peers", peers: peers(ws.data.room) });
+    },
+  },
+});
+```
+
+```bash
+bun server.ts # listens on ws://localhost:8787 and writes collab.sqlite
+```
+
+```tsx
+<CollabToolbar room={pathname} wsUrl="ws://localhost:8787" />
+```
+
+Rooms live in one process's memory, so run a single instance (or fan out through Redis pub/sub if you need more). In production put it behind TLS (`wss://`), check the `Origin` header and your own session before `server.upgrade`, and only set `isVerified: true` for users your session has verified.
 
 ## License
 
