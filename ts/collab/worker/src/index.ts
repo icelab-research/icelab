@@ -1,0 +1,319 @@
+import { DurableObject } from "cloudflare:workers";
+
+interface Env {
+  COLLAB_ROOM: DurableObjectNamespace<CollabRoom>;
+  /** Comma-separated allowed origins (e.g. "https://docs.icelab.sh,https://icelab.sh"). */
+  ALLOWED_ORIGINS?: string;
+}
+
+interface PeerAttachment {
+  id: string;
+  name: string;
+  avatar: string | null;
+  color: string;
+  isVerified: boolean;
+}
+
+interface CommentRow {
+  id: string;
+  page_path: string;
+  anchor_id: string;
+  excerpt: string;
+  author_name: string;
+  author_avatar: string | null;
+  author_color: string;
+  is_verified: number;
+  resolved: number;
+  body: string;
+  created_at: string;
+}
+
+const DEFAULT_ORIGINS = [
+  "https://docs.icelab.sh",
+  "https://console.icelab.sh",
+  "https://icelab.sh",
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:3002",
+];
+
+function validPath(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.length > 200 || /[\s<>"]/.test(trimmed)) {
+    return null;
+  }
+  return trimmed.replace(/\/+$/, "") || "/";
+}
+
+function safeAvatar(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 512) return null;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeColor(raw: unknown): string {
+  if (typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
+  return "#0070f3";
+}
+
+function corsHeaders(origin: string | null, env: Env): Record<string, string> {
+  const configured = env.ALLOWED_ORIGINS
+    ? env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
+    : DEFAULT_ORIGINS;
+  const allowed =
+    origin &&
+    (configured.includes(origin) || /^http:\/\/127\.\d+\.\d+\.\d+(:\d+)?$/.test(origin))
+      ? origin
+      : configured[0] ?? "https://docs.icelab.sh";
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    Vary: "Origin",
+  };
+}
+
+// One SQLite-backed Durable Object per room/page: hosts live multiplayer cursors,
+// active presence, and persistent pinned comments over Hibernation WebSockets.
+export class CollabRoom extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.ctx.blockConcurrencyWhile(async () => {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS collab_comments (
+          id TEXT PRIMARY KEY,
+          page_path TEXT NOT NULL,
+          anchor_id TEXT NOT NULL,
+          excerpt TEXT NOT NULL DEFAULT '',
+          author_name TEXT NOT NULL,
+          author_avatar TEXT,
+          author_color TEXT NOT NULL DEFAULT '#0070f3',
+          is_verified INTEGER NOT NULL DEFAULT 0,
+          resolved INTEGER NOT NULL DEFAULT 0,
+          body TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_collab_comments_created ON collab_comments (created_at ASC);
+      `);
+    });
+  }
+
+  private listComments() {
+    const rows = this.ctx.storage.sql
+      .exec<CommentRow>(
+        `SELECT id, page_path, anchor_id, excerpt, author_name, author_avatar, author_color, is_verified, resolved, body, created_at
+         FROM collab_comments
+         ORDER BY created_at ASC
+         LIMIT 250`,
+      )
+      .toArray();
+    return rows.map((row) => ({
+      ...row,
+      is_verified: Boolean(row.is_verified),
+      resolved: Boolean(row.resolved),
+    }));
+  }
+
+  private listPeers(): PeerAttachment[] {
+    const peers: PeerAttachment[] = [];
+    for (const sock of this.ctx.getWebSockets()) {
+      const meta = sock.deserializeAttachment() as PeerAttachment | null;
+      if (meta?.id) peers.push(meta);
+    }
+    return peers;
+  }
+
+  private broadcast(payload: unknown, exclude?: WebSocket) {
+    const encoded = JSON.stringify(payload);
+    for (const sock of this.ctx.getWebSockets()) {
+      if (sock === exclude) continue;
+      try {
+        sock.send(encoded);
+      } catch {
+        // socket closed mid-broadcast
+      }
+    }
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const origin = request.headers.get("Origin");
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(origin, this.env) });
+    }
+
+    if (url.pathname === "/ws" && request.headers.get("Upgrade") === "websocket") {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.ctx.acceptWebSocket(server);
+      server.send(
+        JSON.stringify({
+          type: "init",
+          comments: this.listComments(),
+          peers: this.listPeers(),
+        }),
+      );
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    if (url.pathname === "/comments" && request.method === "GET") {
+      return new Response(JSON.stringify({ comments: this.listComments() }), {
+        headers: { "Content-Type": "application/json", ...corsHeaders(origin, this.env) },
+      });
+    }
+
+    return new Response("Not found", { status: 404, headers: corsHeaders(origin, this.env) });
+  }
+
+  async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (typeof raw !== "string" || raw.length > 8192) return;
+    let msg: Record<string, unknown>;
+    try {
+      msg = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+
+    if (msg.type === "join" && msg.peer && typeof msg.peer === "object") {
+      const rawPeer = msg.peer as Record<string, unknown>;
+      const attachment: PeerAttachment = {
+        id: String(rawPeer.id || crypto.randomUUID().slice(0, 8)).slice(0, 32),
+        name: String(rawPeer.name || "Visitor").trim().slice(0, 80) || "Visitor",
+        avatar: safeAvatar(rawPeer.avatar),
+        color: safeColor(rawPeer.color),
+        isVerified: Boolean(rawPeer.isVerified),
+      };
+      ws.serializeAttachment(attachment);
+      this.broadcast({ type: "peers", peers: this.listPeers() });
+      return;
+    }
+
+    if (msg.type === "cursor") {
+      const meta = ws.deserializeAttachment() as PeerAttachment | null;
+      const x =
+        typeof msg.x === "number" && Number.isFinite(msg.x) ? Math.min(1, Math.max(0, msg.x)) : null;
+      const y =
+        typeof msg.y === "number" && Number.isFinite(msg.y)
+          ? Math.min(100000, Math.max(0, msg.y))
+          : null;
+      if (x === null || y === null) return;
+      this.broadcast(
+        {
+          type: "cursor",
+          peerId: meta?.id || String(msg.peerId || "").slice(0, 32),
+          name: meta?.name || String(msg.name || "Visitor").slice(0, 80),
+          avatar: meta?.avatar ?? null,
+          color: meta?.color || safeColor(msg.color),
+          isVerified: Boolean(meta?.isVerified),
+          x,
+          y,
+          mode: msg.mode === "comment" ? "comment" : "select",
+          hoveredAnchor:
+            typeof msg.hoveredAnchor === "string" ? msg.hoveredAnchor.slice(0, 120) : null,
+        },
+        ws,
+      );
+      return;
+    }
+
+    if (msg.type === "comment:created" && msg.comment && typeof msg.comment === "object") {
+      const rawComment = msg.comment as Record<string, unknown>;
+      const pagePath = validPath(typeof rawComment.page_path === "string" ? rawComment.page_path : null);
+      const anchorId =
+        typeof rawComment.anchor_id === "string" ? rawComment.anchor_id.trim().slice(0, 120) : "";
+      const body = typeof rawComment.body === "string" ? rawComment.body.trim() : "";
+      if (!pagePath || !anchorId || !body || body.length > 2000) return;
+
+      const meta = ws.deserializeAttachment() as PeerAttachment | null;
+      const comment = {
+        id: crypto.randomUUID(),
+        page_path: pagePath,
+        anchor_id: anchorId,
+        excerpt:
+          typeof rawComment.excerpt === "string" ? rawComment.excerpt.trim().slice(0, 140) : "",
+        author_name:
+          meta?.name ||
+          (typeof rawComment.author_name === "string"
+            ? rawComment.author_name.trim().slice(0, 80)
+            : "") ||
+          "Visitor",
+        author_avatar: meta?.avatar ?? safeAvatar(rawComment.author_avatar),
+        author_color: meta?.color || safeColor(rawComment.author_color),
+        is_verified: Boolean(meta?.isVerified || rawComment.is_verified),
+        resolved: false,
+        body,
+        created_at: new Date().toISOString(),
+      };
+
+      this.ctx.storage.sql.exec(
+        `INSERT INTO collab_comments (id, page_path, anchor_id, excerpt, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        comment.id,
+        comment.page_path,
+        comment.anchor_id,
+        comment.excerpt,
+        comment.author_name,
+        comment.author_avatar,
+        comment.author_color,
+        comment.is_verified ? 1 : 0,
+        comment.body,
+        comment.created_at,
+      );
+
+      this.broadcast({ type: "comment:created", comment });
+      return;
+    }
+
+    if (msg.type === "comment:resolve" && typeof msg.anchorId === "string") {
+      const anchorId = msg.anchorId.trim().slice(0, 120);
+      const resolved = Boolean(msg.resolved);
+      if (!anchorId) return;
+      this.ctx.storage.sql.exec(
+        `UPDATE collab_comments SET resolved = ? WHERE anchor_id = ?`,
+        resolved ? 1 : 0,
+        anchorId,
+      );
+      this.broadcast({ type: "comment:resolved", anchorId, resolved });
+    }
+  }
+
+  async webSocketClose(ws: WebSocket, code: number, reason: string) {
+    ws.close(code, reason);
+    this.broadcast({ type: "peers", peers: this.listPeers() }, ws);
+  }
+
+  async webSocketError(ws: WebSocket) {
+    try {
+      ws.close(1011, "WebSocket error");
+    } catch {
+      // already closed
+    }
+    this.broadcast({ type: "peers", peers: this.listPeers() }, ws);
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const pagePath = validPath(url.searchParams.get("path"));
+    if (!pagePath) {
+      return new Response(JSON.stringify({ error: "invalid_path" }), {
+        status: 400,
+        headers: {
+          "Content-Type": "application/json",
+          ...corsHeaders(request.headers.get("Origin"), env),
+        },
+      });
+    }
+    const stub = env.COLLAB_ROOM.get(env.COLLAB_ROOM.idFromName(pagePath));
+    return stub.fetch(request);
+  },
+};
