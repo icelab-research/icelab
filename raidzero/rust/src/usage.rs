@@ -156,20 +156,48 @@ pub fn record_llm_usage(usage: &LlmUsage) {
         record_cost_metric(&usage.provider, model, "token", cost_usd);
     }
 
-    // emit a structured tracing event carrying the full GenAI attributes so
-    // span/log pipelines also retain exact per-call attribution.
-    tracing::info!(
-        target: "raidzero.usage",
-        event = "provider.llm.usage",
-        "gen_ai.provider.name" = %usage.provider,
-        "gen_ai.operation.name" = %operation,
-        "gen_ai.request.model" = %usage.request_model,
-        "gen_ai.response.model" = usage.response_model.as_deref().unwrap_or(""),
-        "gen_ai.response.id" = usage.response_id.as_deref().unwrap_or(""),
-        "gen_ai.usage.input_tokens" = usage.input_tokens,
-        "gen_ai.usage.output_tokens" = usage.output_tokens,
-        "usage.cost_usd" = usage.cost_usd.unwrap_or(-1.0),
-    );
+    // emit one structured usage event per non-zero token category so ClickHouse's
+    // provider_usage_events_from_logs_mv records separate input_token / output_token /
+    // cache_read_token / reasoning_token rows.
+    // when the caller supplied an explicit call-level `cost_usd` (including 0.0),
+    // attach it to the first row and stamp `0.0` (not `-1.0`) on sibling rows so
+    // server-side pricing never adds rate-card estimates on top of an exact call cost.
+    let token_buckets: [(&str, u64); 4] = [
+        ("input_token", usage.input_tokens),
+        ("output_token", usage.output_tokens),
+        ("cache_read_token", usage.cache_read_tokens.unwrap_or(0)),
+        ("reasoning_token", usage.reasoning_tokens.unwrap_or(0)),
+    ];
+    let explicit_cost = usage.cost_usd.filter(|c| c.is_finite() && *c >= 0.0);
+    let cost_only = explicit_cost.is_some() && token_buckets.iter().all(|(_, qty)| *qty == 0);
+    let mut cost_emitted = false;
+    for (unit, qty) in token_buckets {
+        if qty == 0 && !(cost_only && unit == "input_token") {
+            continue;
+        }
+        let cost = match explicit_cost {
+            Some(c) if !cost_emitted => {
+                cost_emitted = true;
+                c
+            }
+            Some(_) => 0.0,
+            None => -1.0,
+        };
+        tracing::info!(
+            target: "raidzero.usage",
+            event = "provider.usage",
+            "provider.name" = %usage.provider,
+            "provider.resource" = %model,
+            "usage.quantity" = qty as f64,
+            "usage.unit" = unit,
+            "provider.job_id" = usage.response_id.as_deref().unwrap_or(""),
+            "usage.cost_usd" = cost,
+            "gen_ai.provider.name" = %usage.provider,
+            "gen_ai.operation.name" = %operation,
+            "gen_ai.request.model" = %usage.request_model,
+            "gen_ai.response.model" = usage.response_model.as_deref().unwrap_or(""),
+        );
+    }
 }
 
 /// records GPU job usage (e.g. Modal L40S / A100 / H100 seconds).

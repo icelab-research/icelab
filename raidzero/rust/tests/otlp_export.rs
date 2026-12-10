@@ -150,6 +150,15 @@ async fn exports_traces_logs_and_usage_metrics_as_protobuf_with_bearer_auth() {
             input_tokens: 1024,
             ..Default::default()
         });
+        for (response_id, cost) in [("cost-only", 1.25), ("free-call", 0.0)] {
+            raidzero_otel::usage::record_llm_usage(&raidzero_otel::usage::LlmUsage {
+                provider: "openai".into(),
+                request_model: "unknown-tokens".into(),
+                response_id: Some(response_id.into()),
+                cost_usd: Some(cost),
+                ..Default::default()
+            });
+        }
     });
 
     // flush all signals from a blocking thread so OTel exporters can drive their HTTP futures.
@@ -188,6 +197,29 @@ async fn exports_traces_logs_and_usage_metrics_as_protobuf_with_bearer_auth() {
 
     let logs = captured.logs.lock().unwrap();
     assert!(!logs.is_empty(), "expected exported logs");
+
+    use opentelemetry_proto::tonic::common::v1::any_value::Value;
+    for (response_id, cost) in [("cost-only", 1.25), ("free-call", 0.0)] {
+        let records: Vec<_> = logs
+            .iter()
+            .flat_map(|batch| &batch.resource_logs)
+            .flat_map(|resource| &resource.scope_logs)
+            .flat_map(|scope| &scope.log_records)
+            .filter(|record| {
+                record.attributes.iter().any(|attr| {
+                    attr.key == "provider.job_id"
+                        && attr.value.as_ref().and_then(|v| v.value.as_ref())
+                            == Some(&Value::StringValue(response_id.into()))
+                })
+            })
+            .collect();
+        assert_eq!(records.len(), 1);
+        for (key, expected) in [("usage.cost_usd", cost), ("usage.quantity", 0.0)] {
+            assert!(records[0].attributes.iter().any(|attr| attr.key == key
+                && attr.value.as_ref().and_then(|v| v.value.as_ref())
+                    == Some(&Value::DoubleValue(expected))));
+        }
+    }
 
     let metrics = captured.metrics.lock().unwrap();
     assert!(!metrics.is_empty(), "expected exported metrics");
