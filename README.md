@@ -14,7 +14,6 @@ media and searching it with the [Ice Lab API](https://icelab.sh/api) and the
 
 - [CLI & coding-agent install](#cli--coding-agent-install)
 - [Installable SDKs](#installable-sdks)
-- [Raidzero telemetry SDK](#raidzero-telemetry-sdk)
 - [Example apps](#example-apps)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
@@ -80,12 +79,6 @@ its installation guide for setup details. For examples, copy `.env.example` to
 | Elixir | [`:icelab`](https://hex.pm/packages/icelab) (Hex) | [source](elixir/icelab) · [README](elixir/icelab/README.md) · [docs](https://docs.icelab.sh/sdks/elixir) |
 
 The [C++ helper](cpp) is source-only ([README](cpp/README.md) · [docs](https://docs.icelab.sh/sdks/cpp)).
-
-## Raidzero telemetry SDK
-
-| language | SDK | installation |
-| --- | --- | --- |
-| Rust | [Raidzero Rust SDK](raidzero/rust): traces and metrics over OTLP | [Installation guide](raidzero/rust/README.md) |
 
 ## Example apps
 
