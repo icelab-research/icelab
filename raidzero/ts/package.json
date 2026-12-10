@@ -1,0 +1,64 @@
+{
+  "name": "@raidzero/sdk",
+  "version": "0.1.0",
+  "description": "One-line OpenTelemetry setup for Raidzero in the browser and Node",
+  "license": "MIT",
+  "author": "Raidzero",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/icelab-research/icelab.git",
+    "directory": "raidzero/ts"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    },
+    "./node/register": "./dist/node/register.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.6"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "tsup && vitest run",
+    "size": "node scripts/size.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "1.65.1",
+    "tsup": "^8.5.0",
+    "typescript": "^5.6.3",
+    "vitest": "^3.2.0"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "0.84.1",
+    "@opentelemetry/core": "3.1.2",
+    "@opentelemetry/exporter-logs-otlp-proto": "0.302.0",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.302.0",
+    "@opentelemetry/instrumentation": "0.302.0",
+    "@opentelemetry/instrumentation-fetch": "0.302.0",
+    "@opentelemetry/instrumentation-xml-http-request": "0.302.0",
+    "@opentelemetry/resources": "3.1.2",
+    "@opentelemetry/sdk-logs": "3.1.2",
+    "@opentelemetry/sdk-node": "0.302.0",
+    "@opentelemetry/sdk-trace": "3.1.2",
+    "import-in-the-middle": "^3.7.1",
+    "web-vitals": "6.2.3"
+  }
+}

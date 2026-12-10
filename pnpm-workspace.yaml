@@ -1,4 +1,5 @@
 packages:
   - "ts/sdk"
   - "ts/collab"
+  - "raidzero/ts"
   - "apps/fifteenlabs"
