@@ -8,6 +8,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "icelab-collab": "./bin/cli.mjs"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/icelab-research/icelab.git",
@@ -27,7 +30,9 @@
     "./styles.css": "./dist/styles.css"
   },
   "files": [
+    "AGENTS.md",
     "dist",
+    "bin",
     "worker",
     "assets"
   ],

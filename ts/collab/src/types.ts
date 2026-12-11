@@ -10,6 +10,7 @@ export interface CollabComment {
   page_path: string;
   anchor_id: string;
   excerpt: string;
+  author_id?: string;
   author_name: string;
   author_avatar: string | null;
   author_color: string;

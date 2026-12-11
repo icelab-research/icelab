@@ -244,7 +244,9 @@ Not on Cloudflare? `wsUrl` accepts any WebSocket server that speaks the same sma
 | client → server | `{ type: "join", peer }` → server broadcasts `{ type: "peers", peers }` to the room |
 | client → server | `{ type: "cursor", x, y, mode, hoveredAnchor }` → server sends `{ type: "cursor", peerId, name, avatar, color, isVerified, x, y, mode, hoveredAnchor }` to everyone else |
 | client → server | `{ type: "comment:created", comment }` → server stores it and broadcasts `{ type: "comment:created", comment }` |
+| client → server | `{ type: "comment:updated", id, body }` → server updates SQLite and broadcasts `{ type: "comment:updated", id, body }` |
 | client → server | `{ type: "comment:resolve", anchorId, resolved }` → server broadcasts `{ type: "comment:resolved", anchorId, resolved }` |
+| client → server | `{ type: "typing", anchorId, typing }` → server broadcasts `{ type: "typing", peerId, name, color, anchorId, typing }` to everyone else |
 
 On disconnect, broadcast `{ type: "peers", peers }` again. A complete single-file server for [Bun](https://bun.sh) with SQLite persistence and no dependencies:
 
@@ -363,6 +365,31 @@ bun server.ts # listens on ws://localhost:8787 and writes collab.sqlite
 ```
 
 Rooms live in one process's memory, so run a single instance (or fan out through Redis pub/sub if you need more). In production put it behind TLS (`wss://`), check the `Origin` header and your own session before `server.upgrade`, and only set `isVerified: true` for users your session has verified.
+
+## Coding-agent review workflow
+
+Turn pinned browser comments into a zero-ping review loop with Claude Code, Codex, Cursor, Gemini CLI, or T3 Code: you drop pins anywhere on your local dev site, your agent wakes up automatically, fixes them, and resolves each pin live in your open browser tab.
+
+Full agent instructions ship inside the package at **[`AGENTS.md`](./AGENTS.md)** (`node_modules/@ice-lab/collab/AGENTS.md`).
+
+### Hand setup to your coding agent
+
+Paste this prompt into your coding agent after installing `@ice-lab/collab`:
+
+> Read `node_modules/@ice-lab/collab/AGENTS.md`. Wire the local collab Worker into our dev script (`127.0.0.1:8788`, `--persist-to .wrangler/state`, `NEXT_PUBLIC_COLLAB_WS_URL=ws://127.0.0.1:8788`, optional `COMMENT_WEBHOOK_URL` passthrough), ignore `.wrangler`, and add a reference to `node_modules/@ice-lab/collab/AGENTS.md` in our `AGENTS.md` / `CLAUDE.md` so you automatically watch, fix, and live-resolve pinned comments after UI/docs edits.
+
+### CLI commands (`npx icelab-collab`)
+
+`@ice-lab/collab` ships a zero-dependency `icelab-collab` CLI (`bin/cli.mjs`) with four commands:
+
+| Command | Purpose |
+| :--- | :--- |
+| `npx icelab-collab watch [--state .wrangler/state] [--debounce-ms 4000]` | Watches local Durable Object SQLite state for any unresolved comment across all pages, debounces 4 s for multi-pin batches, prints JSON, and exits to wake an agent. |
+| `npx icelab-collab listen [--port 8789] [--debounce-ms 4000] [--on-comment "<cmd>"]` | Receives `POST` webhooks from `COMMENT_WEBHOOK_URL=http://127.0.0.1:8789` (instant push, zero polling). Without `--on-comment`, prints batched JSON and exits; with `--on-comment "<cmd>"`, stays running and pipes each batch JSON to stdin (e.g. a local T3 Code thread bridge). |
+| `npx icelab-collab list [--state .wrangler/state]` | Prints all unresolved comments across every page immediately as JSON. |
+| `npx icelab-collab resolve <page_path> <anchor_id> [--ws ws://127.0.0.1:8788]` | Sends `comment:resolve` over WebSocket so SQLite updates and the pin resolves live in the browser. |
+
+See [`AGENTS.md`](./AGENTS.md) for the complete local dev, webhook (`COMMENT_WEBHOOK_URL`), and auto-watch rules.
 
 ## License
 

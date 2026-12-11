@@ -253,6 +253,7 @@ export function CollabToolbar({
 
   const [selfId, setSelfId] = useState("");
   const selfIdRef = useRef("");
+  const editTokenRef = useRef("");
   const [selfColor, setSelfColor] = useState(colors[0] ?? "#0070f3");
   const [identity, setIdentity] = useState<CollabUser | null>(
     user && typeof user !== "function" ? user : null,
@@ -275,10 +276,20 @@ export function CollabToolbar({
   const [drawerTab, setDrawerTab] = useState<"open" | "resolved">("open");
   const [fmtOpen, setFmtOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [typingByAnchor, setTypingByAnchor] = useState<
+    Record<string, Record<string, { id: string; name: string; color: string; updatedAt: number }>>
+  >({});
   const [pinPositions, setPinPositions] = useState<
     Array<{ anchorId: string; count: number; color: string; top: number; left: number }>
   >([]);
+  const [draggingPin, setDraggingPin] = useState<{
+    anchorId: string;
+    left: number;
+    top: number;
+  } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -304,6 +315,21 @@ export function CollabToolbar({
   const wsRef = useRef<WebSocket | null>(null);
   const bcRef = useRef<BroadcastChannel | null>(null);
   const lastCursorSentRef = useRef(0);
+  const myCommentIdsRef = useRef<Set<string>>(new Set());
+  const dismissedByOutsideClickRef = useRef(false);
+  const suppressPinClickRef = useRef(false);
+  const pinDragRef = useRef<{
+    anchorId: string;
+    pointerId: number;
+    isActive: boolean;
+    startClientX: number;
+    startClientY: number;
+    origLeft: number;
+    origTop: number;
+    moved: boolean;
+  } | null>(null);
+  const lastTypingSentRef = useRef<{ anchorId: string; at: number } | null>(null);
+  const typingIdleTimerRef = useRef<number | null>(null);
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
@@ -314,9 +340,41 @@ export function CollabToolbar({
   // client-only bootstrap (zero SSR hydration mismatch)
   useEffect(() => {
     setFallbackPath(window.location.pathname || "/");
-    const id = crypto.randomUUID().slice(0, 8);
+    const peerIdKey = `${storagePrefix}:peer-id`;
+    let id = "";
+    try {
+      const stored = window.localStorage.getItem(peerIdKey);
+      if (stored && /^[a-z0-9_-]{6,32}$/i.test(stored)) id = stored;
+    } catch {
+      // ignore
+    }
+    if (!id) {
+      id = crypto.randomUUID().slice(0, 8);
+      try {
+        window.localStorage.setItem(peerIdKey, id);
+      } catch {
+        // ignore
+      }
+    }
     selfIdRef.current = id;
     setSelfId(id);
+    const editTokenKey = `${storagePrefix}:edit-token`;
+    let token = "";
+    try {
+      const storedToken = window.localStorage.getItem(editTokenKey);
+      if (storedToken && /^[a-z0-9_-]{16,64}$/i.test(storedToken)) token = storedToken;
+    } catch {
+      // ignore
+    }
+    if (!token) {
+      token = crypto.randomUUID();
+      try {
+        window.localStorage.setItem(editTokenKey, token);
+      } catch {
+        // ignore
+      }
+    }
+    editTokenRef.current = token;
     const color = hashColor(id, colors);
     setSelfColor(color);
     document.documentElement.style.setProperty("--ilc-accent", color);
@@ -598,6 +656,7 @@ export function CollabToolbar({
     setDrawerOpen(false);
     setViewMenuOpen(false);
     setPeers({});
+    setTypingByAnchor({});
 
     try {
       const saved = window.localStorage.getItem(storageKey);
@@ -624,10 +683,27 @@ export function CollabToolbar({
         }
       } else if (msg.type === "peers" && Array.isArray(msg.peers)) {
         const next: Record<string, CollabPeer> = {};
+        const activeIds = new Set<string>();
         for (const p of msg.peers as CollabPeer[]) {
-          if (p.id && p.id !== myId) next[p.id] = { ...p, lastSeen: Date.now() };
+          if (p.id && p.id !== myId) {
+            next[p.id] = { ...p, lastSeen: Date.now() };
+            activeIds.add(p.id);
+          }
         }
         setPeers(next);
+        setTypingByAnchor((prev) => {
+          let changed = false;
+          const cleaned: typeof prev = {};
+          for (const [anchor, byPeer] of Object.entries(prev)) {
+            const kept: Record<string, { id: string; name: string; color: string; updatedAt: number }> = {};
+            for (const [pid, info] of Object.entries(byPeer)) {
+              if (activeIds.has(pid)) kept[pid] = info;
+              else changed = true;
+            }
+            if (Object.keys(kept).length > 0) cleaned[anchor] = kept;
+          }
+          return changed ? cleaned : prev;
+        });
       } else if (msg.type === "join" || msg.type === "hello") {
         const peer = msg.peer as CollabPeer | undefined;
         if (!peer || !peer.id || peer.id === myId) return;
@@ -660,6 +736,55 @@ export function CollabToolbar({
           delete copy[goneId];
           return copy;
         });
+        setTypingByAnchor((prev) => {
+          let changed = false;
+          const cleaned: typeof prev = {};
+          for (const [anchor, byPeer] of Object.entries(prev)) {
+            if (byPeer[goneId]) {
+              changed = true;
+              const copy = { ...byPeer };
+              delete copy[goneId];
+              if (Object.keys(copy).length > 0) cleaned[anchor] = copy;
+            } else {
+              cleaned[anchor] = byPeer;
+            }
+          }
+          return changed ? cleaned : prev;
+        });
+      } else if (
+        msg.type === "typing" &&
+        typeof msg.anchorId === "string" &&
+        typeof msg.peerId === "string" &&
+        msg.peerId !== myId
+      ) {
+        const anchorId = msg.anchorId;
+        const peerId = msg.peerId;
+        const isTyping = Boolean(msg.typing);
+        setTypingByAnchor((prev) => {
+          const existing = prev[anchorId] ?? {};
+          if (!isTyping) {
+            if (!existing[peerId]) return prev;
+            const nextAnchor = { ...existing };
+            delete nextAnchor[peerId];
+            const next = { ...prev };
+            if (Object.keys(nextAnchor).length > 0) next[anchorId] = nextAnchor;
+            else delete next[anchorId];
+            return next;
+          }
+          return {
+            ...prev,
+            [anchorId]: {
+              ...existing,
+              [peerId]: {
+                id: peerId,
+                name: (typeof msg.name === "string" && msg.name) || "Visitor",
+                color:
+                  (typeof msg.color === "string" && msg.color) || hashColor(peerId, colors),
+                updatedAt: Date.now(),
+              },
+            },
+          };
+        });
       } else if (msg.type === "cursor" && typeof msg.peerId === "string" && msg.peerId !== myId) {
         const peerId = msg.peerId;
         setPeers((prev) => ({
@@ -682,6 +807,12 @@ export function CollabToolbar({
         }));
       } else if (msg.type === "comment:created" && msg.comment) {
         const incoming = msg.comment as CollabComment;
+        setTypingByAnchor((prev) => {
+          if (!prev[incoming.anchor_id]) return prev;
+          const next = { ...prev };
+          delete next[incoming.anchor_id];
+          return next;
+        });
         setComments((prev) => {
           if (prev.some((c) => c.id === incoming.id)) return prev;
           const next = [...prev, incoming];
@@ -691,6 +822,61 @@ export function CollabToolbar({
             // ignore
           }
           return next;
+        });
+      } else if (
+        msg.type === "comment:updated" &&
+        typeof msg.id === "string" &&
+        typeof msg.body === "string"
+      ) {
+        const targetId = msg.id;
+        const nextBody = msg.body;
+        setComments((prev) => {
+          const next = prev.map((c) => (c.id === targetId ? { ...c, body: nextBody } : c));
+          try {
+            window.localStorage.setItem(storageKey, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      } else if (
+        msg.type === "comment:moved" &&
+        typeof msg.anchorId === "string" &&
+        typeof msg.nextAnchorId === "string"
+      ) {
+        const oldAnchor = msg.anchorId;
+        const nextAnchor = msg.nextAnchorId;
+        const nextExcerpt = typeof msg.excerpt === "string" ? msg.excerpt : null;
+        setComments((prev) => {
+          const next = prev.map((c) =>
+            c.anchor_id === oldAnchor
+              ? { ...c, anchor_id: nextAnchor, ...(nextExcerpt !== null ? { excerpt: nextExcerpt } : {}) }
+              : c,
+          );
+          try {
+            window.localStorage.setItem(storageKey, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        setActiveTarget((prev) => {
+          if (!prev || prev.anchorId !== oldAnchor) return prev;
+          const pt = resolvePinDocPoint(nextAnchor, indexLegacyBlocks());
+          const layout = pt
+            ? computeAnchoredLayout(pt.docX - window.scrollX, pt.docY - window.scrollY)
+            : {
+                pinLeft: prev.pinLeft,
+                pinTop: prev.pinTop,
+                cardLeft: prev.cardLeft,
+                cardTop: prev.cardTop,
+              };
+          return {
+            ...prev,
+            anchorId: nextAnchor,
+            ...(nextExcerpt !== null ? { excerpt: nextExcerpt } : {}),
+            ...layout,
+          };
         });
       } else if (
         (msg.type === "comment:resolved" || msg.type === "comment:resolve") &&
@@ -920,6 +1106,24 @@ export function CollabToolbar({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  // close the open comment box when clicking anywhere outside collab UI
+  useEffect(() => {
+    if (!activeTarget) return;
+    function onPointerDown(e: PointerEvent) {
+      if (e.target instanceof Element && e.target.closest("[data-icelab-collab]")) return;
+      dismissedByOutsideClickRef.current = true;
+      setActiveTarget(null);
+      setFmtOpen(false);
+      setEditingId(null);
+      setEditDraft("");
+      window.setTimeout(() => {
+        dismissedByOutsideClickRef.current = false;
+      }, 250);
+    }
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [activeTarget]);
+
   // hover + click ANYWHERE on the page in comment mode
   useEffect(() => {
     if (mode !== "comment") return;
@@ -944,6 +1148,12 @@ export function CollabToolbar({
     }
 
     function onClick(e: MouseEvent) {
+      if (dismissedByOutsideClickRef.current) {
+        dismissedByOutsideClickRef.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       if (e.target instanceof Element && e.target.closest("[data-icelab-collab]")) return;
       e.preventDefault();
       e.stopPropagation();
@@ -979,6 +1189,118 @@ export function CollabToolbar({
   );
   const activeThreadResolved = activeThread.length > 0 && activeThread.every((c) => c.resolved);
 
+  const activeTypers = useMemo(
+    () => (activeTarget ? Object.values(typingByAnchor[activeTarget.anchorId] ?? {}) : []),
+    [activeTarget, typingByAnchor],
+  );
+
+  // expire remote typing indicators if a peer stops sending heartbeats
+  useEffect(() => {
+    if (Object.keys(typingByAnchor).length === 0) return;
+    const timer = window.setInterval(() => {
+      const cutoff = Date.now() - 3_500;
+      setTypingByAnchor((prev) => {
+        let changed = false;
+        const next: typeof prev = {};
+        for (const [anchor, byPeer] of Object.entries(prev)) {
+          const kept: Record<string, { id: string; name: string; color: string; updatedAt: number }> = {};
+          for (const [pid, info] of Object.entries(byPeer)) {
+            if (info.updatedAt >= cutoff) kept[pid] = info;
+            else changed = true;
+          }
+          if (Object.keys(kept).length > 0) next[anchor] = kept;
+        }
+        return changed ? next : prev;
+      });
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [typingByAnchor]);
+
+  // clear our own typing signal if the user closes or switches threads
+  useEffect(() => {
+    const prevAnchor = lastTypingSentRef.current?.anchorId;
+    if (prevAnchor && prevAnchor !== activeTarget?.anchorId) {
+      broadcastPacket({
+        type: "typing",
+        peerId: selfId,
+        name: displayNameRef.current,
+        color: selfColor,
+        anchorId: prevAnchor,
+        typing: false,
+      });
+      lastTypingSentRef.current = null;
+      if (typingIdleTimerRef.current !== null) {
+        window.clearTimeout(typingIdleTimerRef.current);
+        typingIdleTimerRef.current = null;
+      }
+    }
+  }, [activeTarget?.anchorId, broadcastPacket, selfColor, selfId]);
+
+  const emitTyping = useCallback(
+    (isTyping: boolean) => {
+      if (!activeTarget || !selfId) return;
+      const anchorId = activeTarget.anchorId;
+      if (typingIdleTimerRef.current !== null) {
+        window.clearTimeout(typingIdleTimerRef.current);
+        typingIdleTimerRef.current = null;
+      }
+      if (!isTyping) {
+        if (lastTypingSentRef.current?.anchorId === anchorId) {
+          broadcastPacket({
+            type: "typing",
+            peerId: selfId,
+            name: displayNameRef.current,
+            color: selfColor,
+            anchorId,
+            typing: false,
+          });
+          lastTypingSentRef.current = null;
+        }
+        return;
+      }
+
+      const now = Date.now();
+      if (
+        !lastTypingSentRef.current ||
+        lastTypingSentRef.current.anchorId !== anchorId ||
+        now - lastTypingSentRef.current.at >= 1_500
+      ) {
+        broadcastPacket({
+          type: "typing",
+          peerId: selfId,
+          name: displayNameRef.current,
+          color: selfColor,
+          anchorId,
+          typing: true,
+        });
+        lastTypingSentRef.current = { anchorId, at: now };
+      }
+
+      typingIdleTimerRef.current = window.setTimeout(() => {
+        typingIdleTimerRef.current = null;
+        if (lastTypingSentRef.current?.anchorId === anchorId) {
+          broadcastPacket({
+            type: "typing",
+            peerId: selfId,
+            name: displayNameRef.current,
+            color: selfColor,
+            anchorId,
+            typing: false,
+          });
+          lastTypingSentRef.current = null;
+        }
+      }, 2_500);
+    },
+    [activeTarget, broadcastPacket, selfColor, selfId],
+  );
+
+  function formatTypingLabel(typers: Array<{ name: string }>): string {
+    const [first, second] = typers;
+    if (typers.length === 1 && first) return `${first.name} is typing`;
+    if (typers.length === 2 && first && second) return `${first.name} and ${second.name} are typing`;
+    return `${typers.length} people are typing`;
+  }
+
   const peerList = useMemo(() => Object.values(peers), [peers]);
   const activeCount = peerList.length + 1;
 
@@ -1005,6 +1327,7 @@ export function CollabToolbar({
       page_path: pagePath,
       anchor_id: activeTarget.anchorId,
       excerpt: activeTarget.excerpt,
+      author_id: selfIdRef.current || selfId,
       author_name: displayName,
       author_avatar: identity?.avatar ?? null,
       author_color: selfColor,
@@ -1014,6 +1337,7 @@ export function CollabToolbar({
       created_at: new Date().toISOString(),
     };
 
+    myCommentIdsRef.current.add(newComment.id);
     setComments((prev) => {
       const reopened = prev.map((c) =>
         c.anchor_id === activeTarget.anchorId && c.resolved ? { ...c, resolved: false } : c,
@@ -1026,7 +1350,22 @@ export function CollabToolbar({
       }
       return next;
     });
-    broadcastPacket({ type: "comment:created", comment: newComment });
+    broadcastPacket({ type: "comment:created", comment: newComment, editToken: editTokenRef.current });
+    if (lastTypingSentRef.current?.anchorId === activeTarget.anchorId) {
+      broadcastPacket({
+        type: "typing",
+        peerId: selfId,
+        name: displayName,
+        color: selfColor,
+        anchorId: activeTarget.anchorId,
+        typing: false,
+      });
+      lastTypingSentRef.current = null;
+    }
+    if (typingIdleTimerRef.current !== null) {
+      window.clearTimeout(typingIdleTimerRef.current);
+      typingIdleTimerRef.current = null;
+    }
     if (activeThreadResolved) {
       broadcastPacket({ type: "comment:resolve", anchorId: activeTarget.anchorId, resolved: false });
     }
@@ -1034,6 +1373,155 @@ export function CollabToolbar({
     setDraft("");
     setFmtOpen(false);
     setSubmitting(false);
+  }
+
+  function handleEditSave(commentId: string) {
+    const trimmed = editDraft.trim();
+    if (!trimmed) return;
+    setComments((prev) => {
+      const next = prev.map((c) => (c.id === commentId ? { ...c, body: trimmed } : c));
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    broadcastPacket({
+      type: "comment:updated",
+      id: commentId,
+      body: trimmed,
+      editToken: editTokenRef.current,
+    });
+    setEditingId(null);
+    setEditDraft("");
+  }
+
+  function handleMovePin(anchorId: string, nextAnchorId: string, nextExcerpt: string | null) {
+    if (anchorId === nextAnchorId) return;
+    setComments((prev) => {
+      const next = prev.map((c) =>
+        c.anchor_id === anchorId
+          ? {
+              ...c,
+              anchor_id: nextAnchorId,
+              ...(nextExcerpt !== null ? { excerpt: nextExcerpt } : {}),
+            }
+          : c,
+      );
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+    broadcastPacket({
+      type: "comment:moved",
+      anchorId,
+      nextAnchorId,
+      ...(nextExcerpt !== null ? { excerpt: nextExcerpt } : {}),
+    });
+  }
+
+  function sampleExcerptAtPoint(clientX: number, clientY: number): string | null {
+    const stack = document.elementsFromPoint(clientX, clientY);
+    for (const node of stack) {
+      if (!(node instanceof HTMLElement)) continue;
+      if (node.closest("[data-icelab-collab]")) continue;
+      const target = node.closest<HTMLElement>(highlightSelector) ?? node;
+      const text = (target.innerText || "").replace(/\s+/g, " ").trim();
+      if (text) return text.slice(0, 110);
+    }
+    return null;
+  }
+
+  function onPinPointerDown(
+    e: React.PointerEvent<HTMLElement>,
+    anchorId: string,
+    origLeft: number,
+    origTop: number,
+    isActive: boolean,
+  ) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pinDragRef.current = {
+      anchorId,
+      pointerId: e.pointerId,
+      isActive,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origLeft,
+      origTop,
+      moved: false,
+    };
+  }
+
+  function onPinPointerMove(e: React.PointerEvent<HTMLElement>) {
+    const drag = pinDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true;
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (drag.isActive) {
+      const layout = computeAnchoredLayout(e.clientX, e.clientY);
+      setActiveTarget((prev) => (prev ? { ...prev, ...layout } : prev));
+      setDraggingPin({ anchorId: drag.anchorId, left: layout.pinLeft, top: layout.pinTop });
+    } else {
+      const vw = window.innerWidth;
+      const nextLeft = Math.max(12, Math.min(drag.origLeft + dx, vw - 36));
+      const nextTop = Math.max(12, drag.origTop + dy);
+      setDraggingPin({ anchorId: drag.anchorId, left: nextLeft, top: nextTop });
+    }
+  }
+
+  function onPinPointerEnd(e: React.PointerEvent<HTMLElement>) {
+    const drag = pinDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    pinDragRef.current = null;
+    setDraggingPin(null);
+    if (!drag.moved) return;
+
+    suppressPinClickRef.current = true;
+    window.setTimeout(() => {
+      suppressPinClickRef.current = false;
+    }, 0);
+
+    const vw = Math.max(1, window.innerWidth);
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    const docX = drag.isActive
+      ? Math.max(16, Math.min(e.clientX + window.scrollX, vw - 28))
+      : Math.max(16, Math.min(drag.origLeft + dx + 12, vw - 28));
+    const docY = drag.isActive
+      ? Math.max(16, Math.round(e.clientY + window.scrollY))
+      : Math.max(16, Math.round(drag.origTop + dy + 12));
+    const xRatio = Math.max(0.01, Math.min(0.99, docX / vw));
+    const nextAnchorId = `xy:${xRatio.toFixed(4)}:${docY}`;
+    const nextExcerpt = sampleExcerptAtPoint(e.clientX, e.clientY);
+
+    if (drag.isActive) {
+      const layout = computeAnchoredLayout(e.clientX, e.clientY);
+      setActiveTarget((prev) =>
+        prev
+          ? {
+              ...prev,
+              anchorId: nextAnchorId,
+              ...(nextExcerpt !== null ? { excerpt: nextExcerpt } : {}),
+              ...layout,
+            }
+          : prev,
+      );
+    }
+    handleMovePin(drag.anchorId, nextAnchorId, nextExcerpt);
   }
 
   function handleResolveToggle(anchorId: string, nextResolved: boolean) {
@@ -1132,29 +1620,83 @@ export function CollabToolbar({
       {showComments
         ? pinPositions
             .filter((pin) => pin.anchorId !== activeTarget?.anchorId)
-            .map((pin) => (
-              <button
-                key={pin.anchorId}
-                type="button"
-                data-icelab-collab="true"
-                onClick={() => openPin(pin.anchorId)}
-                style={{ top: pin.top, left: pin.left, backgroundColor: pin.color }}
-                aria-label={`View ${pin.count} comment${pin.count === 1 ? "" : "s"} on this section`}
-                className="ilc-pin"
-              >
-                {pin.count}
-              </button>
-            ))
+            .map((pin) => {
+              const pinTypers = Object.values(typingByAnchor[pin.anchorId] ?? {});
+              const isPinTyping = pinTypers.length > 0;
+              const isDragging = draggingPin?.anchorId === pin.anchorId;
+              const renderTop = isDragging ? draggingPin.top : pin.top;
+              const renderLeft = isDragging ? draggingPin.left : pin.left;
+              return (
+                <button
+                  key={pin.anchorId}
+                  type="button"
+                  data-icelab-collab="true"
+                  data-typing={isPinTyping ? "true" : "false"}
+                  data-dragging={isDragging ? "true" : "false"}
+                  onPointerDown={(e) => onPinPointerDown(e, pin.anchorId, pin.left, pin.top, false)}
+                  onPointerMove={onPinPointerMove}
+                  onPointerUp={onPinPointerEnd}
+                  onPointerCancel={onPinPointerEnd}
+                  onClick={() => {
+                    if (suppressPinClickRef.current) {
+                      suppressPinClickRef.current = false;
+                      return;
+                    }
+                    openPin(pin.anchorId);
+                  }}
+                  style={{ top: renderTop, left: renderLeft, backgroundColor: pin.color }}
+                  aria-label={
+                    isPinTyping
+                      ? `${formatTypingLabel(pinTypers)} — View ${pin.count} comment${pin.count === 1 ? "" : "s"}`
+                      : `View ${pin.count} comment${pin.count === 1 ? "" : "s"} on this section (drag to move)`
+                  }
+                  title={isPinTyping ? formatTypingLabel(pinTypers) : "Click to open · Drag to move"}
+                  className="ilc-pin"
+                >
+                  {isPinTyping ? (
+                    <span className="ilc-pin-typing-dots" aria-hidden="true">
+                      <span className="ilc-typing-dot" />
+                      <span className="ilc-typing-dot" />
+                      <span className="ilc-typing-dot" />
+                    </span>
+                  ) : (
+                    pin.count
+                  )}
+                </button>
+              );
+            })
         : null}
 
       {activeTarget ? (
         <div
           data-icelab-collab="true"
+          data-dragging={draggingPin?.anchorId === activeTarget.anchorId ? "true" : "false"}
           className="ilc-active-pin"
           style={{ top: activeTarget.pinTop, left: activeTarget.pinLeft }}
+          title="Drag to move pin"
+          onPointerDown={(e) =>
+            onPinPointerDown(e, activeTarget.anchorId, activeTarget.pinLeft, activeTarget.pinTop, true)
+          }
+          onPointerMove={onPinPointerMove}
+          onPointerUp={onPinPointerEnd}
+          onPointerCancel={onPinPointerEnd}
         >
-          <span className="ilc-active-pin-badge" style={{ backgroundColor: activePinColor }}>
-            {activeThread.length > 0 ? activeThread.length : <IconPlus size={14} />}
+          <span
+            className="ilc-active-pin-badge"
+            data-typing={activeTypers.length > 0 ? "true" : "false"}
+            style={{ backgroundColor: activePinColor }}
+          >
+            {activeTypers.length > 0 ? (
+              <span className="ilc-pin-typing-dots" aria-hidden="true">
+                <span className="ilc-typing-dot" />
+                <span className="ilc-typing-dot" />
+                <span className="ilc-typing-dot" />
+              </span>
+            ) : activeThread.length > 0 ? (
+              activeThread.length
+            ) : (
+              <IconPlus size={14} />
+            )}
           </span>
           <span className="ilc-active-pin-avatar" style={{ borderColor: activePinColor }}>
             {activePinAvatar ? (
@@ -1216,28 +1758,107 @@ export function CollabToolbar({
 
             {activeThread.length > 0 ? (
               <div className="ilc-thread-list">
-                {activeThread.map((item) => (
-                  <div key={item.id} className="ilc-thread-item">
-                    <div className="ilc-author-row">
-                      <span
-                        className="ilc-mini-avatar"
-                        style={{ borderColor: item.author_color || "#0070f3" }}
-                      >
-                        {item.author_avatar ? (
-                          <img src={item.author_avatar} alt="" className="ilc-avatar-img" />
-                        ) : (
-                          getInitials(item.author_name)
-                        )}
-                      </span>
-                      <span className="ilc-author-name">{item.author_name}</span>
-                      {item.is_verified && brandBadge ? (
-                        <span className="ilc-brand-pill">{brandBadge}</span>
-                      ) : null}
-                      <span className="ilc-time">{formatTime(item.created_at)}</span>
+                {activeThread.map((item) => {
+                  const isEditing = editingId === item.id;
+                  const currentAuthorId = selfIdRef.current || selfId;
+                  const canEdit =
+                    myCommentIdsRef.current.has(item.id) ||
+                    (Boolean(item.author_id) && Boolean(currentAuthorId) && item.author_id === currentAuthorId);
+                  return (
+                    <div key={item.id} className="ilc-thread-item">
+                      <div className="ilc-author-row">
+                        <span
+                          className="ilc-mini-avatar"
+                          style={{ borderColor: item.author_color || "#0070f3" }}
+                        >
+                          {item.author_avatar ? (
+                            <img src={item.author_avatar} alt="" className="ilc-avatar-img" />
+                          ) : (
+                            getInitials(item.author_name)
+                          )}
+                        </span>
+                        <span className="ilc-author-name">{item.author_name}</span>
+                        {item.is_verified && brandBadge ? (
+                          <span className="ilc-brand-pill">{brandBadge}</span>
+                        ) : null}
+                        <span className="ilc-time">{formatTime(item.created_at)}</span>
+                        {canEdit && !isEditing ? (
+                          <button
+                            type="button"
+                            className="ilc-edit-trigger"
+                            onClick={() => {
+                              setEditingId(item.id);
+                              setEditDraft(item.body);
+                            }}
+                          >
+                            Edit
+                          </button>
+                        ) : null}
+                      </div>
+                      {isEditing ? (
+                        <div className="ilc-edit-box">
+                          <textarea
+                            value={editDraft}
+                            onChange={(e) => setEditDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") {
+                                e.preventDefault();
+                                setEditingId(null);
+                                setEditDraft("");
+                                return;
+                              }
+                              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                                e.preventDefault();
+                                handleEditSave(item.id);
+                              }
+                            }}
+                            rows={2}
+                            maxLength={2000}
+                            autoFocus
+                            className="ilc-edit-textarea"
+                          />
+                          <div className="ilc-edit-actions">
+                            <button
+                              type="button"
+                              className="ilc-edit-cancel"
+                              onClick={() => {
+                                setEditingId(null);
+                                setEditDraft("");
+                              }}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              className="ilc-edit-save"
+                              disabled={!editDraft.trim()}
+                              onClick={() => handleEditSave(item.id)}
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="ilc-comment-body">{renderFormattedBody(item.body)}</p>
+                      )}
                     </div>
-                    <p className="ilc-comment-body">{renderFormattedBody(item.body)}</p>
-                  </div>
-                ))}
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {activeTypers.length > 0 ? (
+              <div className="ilc-typing-row" role="status" aria-live="polite">
+                <span
+                  className="ilc-typing-dots"
+                  aria-hidden="true"
+                  style={{ color: activeTypers[0]?.color || "#a1a1aa" }}
+                >
+                  <span className="ilc-typing-dot" />
+                  <span className="ilc-typing-dot" />
+                  <span className="ilc-typing-dot" />
+                </span>
+                <span className="ilc-typing-label">{formatTypingLabel(activeTypers)}</span>
               </div>
             ) : null}
 
@@ -1259,7 +1880,11 @@ export function CollabToolbar({
               <textarea
                 ref={textareaRef}
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setDraft(next);
+                  emitTyping(Boolean(next.trim()));
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();

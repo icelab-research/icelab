@@ -4,6 +4,8 @@ interface Env {
   COLLAB_ROOM: DurableObjectNamespace<CollabRoom>;
   /** Comma-separated allowed origins (e.g. "https://docs.icelab.sh,https://icelab.sh"). */
   ALLOWED_ORIGINS?: string;
+  /** Optional webhook URL notified with POST JSON `{ event: "comment:created", comment }` on new comments. */
+  COMMENT_WEBHOOK_URL?: string;
 }
 
 interface PeerAttachment {
@@ -19,6 +21,7 @@ interface CommentRow {
   page_path: string;
   anchor_id: string;
   excerpt: string;
+  author_id: string;
   author_name: string;
   author_avatar: string | null;
   author_color: string;
@@ -58,6 +61,18 @@ function safeAvatar(raw: unknown): string | null {
   }
 }
 
+function safeWebhookUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 512) return null;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function safeColor(raw: unknown): string {
   if (typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
   return "#0070f3";
@@ -92,6 +107,8 @@ export class CollabRoom extends DurableObject<Env> {
           page_path TEXT NOT NULL,
           anchor_id TEXT NOT NULL,
           excerpt TEXT NOT NULL DEFAULT '',
+          author_id TEXT NOT NULL DEFAULT '',
+          edit_token TEXT NOT NULL DEFAULT '',
           author_name TEXT NOT NULL,
           author_avatar TEXT,
           author_color TEXT NOT NULL DEFAULT '#0070f3',
@@ -102,6 +119,16 @@ export class CollabRoom extends DurableObject<Env> {
         );
         CREATE INDEX IF NOT EXISTS idx_collab_comments_created ON collab_comments (created_at ASC);
       `);
+      try {
+        this.ctx.storage.sql.exec(`ALTER TABLE collab_comments ADD COLUMN author_id TEXT NOT NULL DEFAULT ''`);
+      } catch {
+        // column already exists
+      }
+      try {
+        this.ctx.storage.sql.exec(`ALTER TABLE collab_comments ADD COLUMN edit_token TEXT NOT NULL DEFAULT ''`);
+      } catch {
+        // column already exists
+      }
     });
   }
 
@@ -110,7 +137,7 @@ export class CollabRoom extends DurableObject<Env> {
       .exec<CommentRow>(
         // the newest 250, oldest first, so a busy page still shows new threads.
         `SELECT * FROM (
-           SELECT id, page_path, anchor_id, excerpt, author_name, author_avatar, author_color, is_verified, resolved, body, created_at
+           SELECT id, page_path, anchor_id, excerpt, author_id, author_name, author_avatar, author_color, is_verified, resolved, body, created_at
            FROM collab_comments
            ORDER BY created_at DESC
            LIMIT 250
@@ -227,6 +254,24 @@ export class CollabRoom extends DurableObject<Env> {
       return;
     }
 
+    if (msg.type === "typing" && typeof msg.anchorId === "string") {
+      const anchorId = msg.anchorId.trim().slice(0, 120);
+      if (!anchorId) return;
+      const meta = ws.deserializeAttachment() as PeerAttachment | null;
+      this.broadcast(
+        {
+          type: "typing",
+          peerId: meta?.id || String(msg.peerId || "").slice(0, 32),
+          name: meta?.name || String(msg.name || "Visitor").trim().slice(0, 80) || "Visitor",
+          color: meta?.color || safeColor(msg.color),
+          anchorId,
+          typing: Boolean(msg.typing),
+        },
+        ws,
+      );
+      return;
+    }
+
     if (msg.type === "comment:created" && msg.comment && typeof msg.comment === "object") {
       const rawComment = msg.comment as Record<string, unknown>;
       const pagePath = validPath(typeof rawComment.page_path === "string" ? rawComment.page_path : null);
@@ -246,6 +291,7 @@ export class CollabRoom extends DurableObject<Env> {
         anchor_id: anchorId,
         excerpt:
           typeof rawComment.excerpt === "string" ? rawComment.excerpt.trim().slice(0, 140) : "",
+        author_id: meta?.id || "",
         author_name:
           meta?.name ||
           (typeof rawComment.author_name === "string"
@@ -260,13 +306,17 @@ export class CollabRoom extends DurableObject<Env> {
         created_at: new Date().toISOString(),
       };
 
+      const editToken =
+        typeof msg.editToken === "string" ? msg.editToken.trim().slice(0, 64) : "";
       const insert = this.ctx.storage.sql.exec(
-        `INSERT OR IGNORE INTO collab_comments (id, page_path, anchor_id, excerpt, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        `INSERT OR IGNORE INTO collab_comments (id, page_path, anchor_id, excerpt, author_id, edit_token, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         comment.id,
         comment.page_path,
         comment.anchor_id,
         comment.excerpt,
+        comment.author_id,
+        editToken,
         comment.author_name,
         comment.author_avatar,
         comment.author_color,
@@ -278,6 +328,66 @@ export class CollabRoom extends DurableObject<Env> {
       if (insert.rowsWritten === 0) return;
 
       this.broadcast({ type: "comment:created", comment });
+      const webhookUrl = safeWebhookUrl(this.env.COMMENT_WEBHOOK_URL);
+      if (webhookUrl) {
+        this.ctx.waitUntil(
+          fetch(webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ event: "comment:created", comment }),
+          }).catch(() => {}),
+        );
+      }
+      return;
+    }
+
+    if (msg.type === "comment:updated" && typeof msg.id === "string" && typeof msg.body === "string") {
+      const id = msg.id.trim().slice(0, 64);
+      const body = msg.body.trim();
+      const editToken = typeof msg.editToken === "string" ? msg.editToken.trim().slice(0, 64) : "";
+      if (!id || !body || body.length > 2000 || !editToken) return;
+      const updated = this.ctx.storage.sql.exec(
+        `UPDATE collab_comments SET body = ? WHERE id = ? AND edit_token != '' AND edit_token = ?`,
+        body,
+        id,
+        editToken,
+      );
+      if (updated.rowsWritten === 0) return;
+      this.broadcast({ type: "comment:updated", id, body });
+      return;
+    }
+
+    if (
+      msg.type === "comment:moved" &&
+      typeof msg.anchorId === "string" &&
+      typeof msg.nextAnchorId === "string"
+    ) {
+      const anchorId = msg.anchorId.trim().slice(0, 120);
+      const nextAnchorId = msg.nextAnchorId.trim().slice(0, 120);
+      const excerpt =
+        typeof msg.excerpt === "string" ? msg.excerpt.trim().slice(0, 140) : null;
+      if (!anchorId || !nextAnchorId || anchorId === nextAnchorId) return;
+      if (!/^xy:\d+(?:\.\d+)?:\d+(?:\.\d+)?$/.test(nextAnchorId)) return;
+      const updated =
+        excerpt !== null
+          ? this.ctx.storage.sql.exec(
+              `UPDATE collab_comments SET anchor_id = ?, excerpt = ? WHERE anchor_id = ?`,
+              nextAnchorId,
+              excerpt,
+              anchorId,
+            )
+          : this.ctx.storage.sql.exec(
+              `UPDATE collab_comments SET anchor_id = ? WHERE anchor_id = ?`,
+              nextAnchorId,
+              anchorId,
+            );
+      if (updated.rowsWritten === 0) return;
+      this.broadcast({
+        type: "comment:moved",
+        anchorId,
+        nextAnchorId,
+        ...(excerpt !== null ? { excerpt } : {}),
+      });
       return;
     }
 
