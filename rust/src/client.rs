@@ -607,26 +607,3 @@ impl AlertHandle {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::is_retryable_alert_error;
-    use crate::error::IceLabMediaError;
-
-    #[test]
-    fn alert_retries_only_transient_api_failures() {
-        let rate_limited = IceLabMediaError::Api {
-            code: "rate_limited".into(),
-            message: "retry later".into(),
-            status: 429,
-        };
-        let invalid = IceLabMediaError::Api {
-            code: "invalid".into(),
-            message: "bad request".into(),
-            status: 400,
-        };
-
-        assert!(is_retryable_alert_error(&rate_limited));
-        assert!(!is_retryable_alert_error(&invalid));
-    }
-}

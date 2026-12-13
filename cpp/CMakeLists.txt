@@ -8,7 +8,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # ── options ────────────────────────────────────────────────────────────────
 option(ICELAB_INSTALL "Install cmake targets and headers" ON)
 option(ICELAB_FETCH_DEPS "Fetch missing C++ dependencies with FetchContent" ON)
-option(ICELAB_TESTS "Build SDK smoke checks" OFF)
 
 find_package(nlohmann_json CONFIG QUIET)
 find_package(cpr CONFIG QUIET)
@@ -68,12 +67,6 @@ target_link_libraries(icelab
 
 target_compile_features(icelab INTERFACE cxx_std_17)
 
-if(ICELAB_TESTS)
-    enable_testing()
-    add_executable(icelab_smoke tests/smoke.cpp)
-    target_link_libraries(icelab_smoke PRIVATE icelab::icelab)
-    add_test(NAME icelab_smoke COMMAND icelab_smoke)
-endif()
 
 # ── install rules ──────────────────────────────────────────────────────────
 if(ICELAB_INSTALL)

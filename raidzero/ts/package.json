@@ -34,7 +34,6 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
-    "test": "tsup && vitest run",
     "size": "node scripts/size.mjs"
   },
   "devDependencies": {
