@@ -185,6 +185,8 @@ type SearchRequest struct {
 }
 
 type SearchResult struct {
+	Index        string  `json:"index,omitempty"`
+	Model        string  `json:"model,omitempty"`
 	RunID        string  `json:"run_id,omitempty"`
 	DocumentID   string  `json:"document_id"`
 	AssetID      string  `json:"asset_id,omitempty"`

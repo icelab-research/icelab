@@ -93,3 +93,19 @@ func TestSearchRequestMarshalJSONSupportsCompositeAndImageOnly(t *testing.T) {
 		t.Fatal("empty query must be omitted for image-only search")
 	}
 }
+
+func TestSearchResultPreservesIndexAndModel(t *testing.T) {
+	var response SearchResponse
+	if err := json.Unmarshal([]byte(`{"results":[{"index":"footage","model":"v2"},{"match_type":"transcript"}]}`), &response); err != nil {
+		t.Fatal(err)
+	}
+	if len(response.Results) != 2 {
+		t.Fatalf("got %d results, want 2", len(response.Results))
+	}
+	if hit := response.Results[0]; hit.Index != "footage" || hit.Model != "v2" {
+		t.Fatalf("missing search metadata: %+v", hit)
+	}
+	if hit := response.Results[1]; hit.Index != "" || hit.Model != "" {
+		t.Fatalf("unexpected search metadata: %+v", hit)
+	}
+}

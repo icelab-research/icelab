@@ -229,6 +229,8 @@ class SearchResult:
     run_id: Optional[str] = None
     playback_url: Optional[str] = None
     hls_url: Optional[str] = None
+    index: Optional[str] = None
+    model: Optional[str] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SearchResult":
@@ -248,6 +250,8 @@ class SearchResult:
             clip_url=d.get("clip_url"),
             playback_url=d.get("playback_url"),
             hls_url=d.get("hls_url"),
+            index=d.get("index"),
+            model=d.get("model"),
         )
 
 

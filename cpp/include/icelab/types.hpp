@@ -328,10 +328,16 @@ struct SearchResult {
     std::optional<std::string> thumbnail_url;
     nlohmann::json custom_metadata;  // the response's own `metadata` object, when present
     std::optional<std::string> hls_url;
+    std::optional<std::string> index;
+    std::optional<std::string> model;
 };
 
 inline void from_json(const nlohmann::json& j, SearchResult& r) {
     j.at("document_id").get_to(r.document_id);
+    r.index.reset();
+    r.model.reset();
+    if (j.contains("index") && !j["index"].is_null()) r.index = j["index"].get<std::string>();
+    if (j.contains("model") && !j["model"].is_null()) r.model = j["model"].get<std::string>();
     if (j.contains("asset_id")           && !j["asset_id"].is_null())           r.asset_id           = j["asset_id"].get<std::string>();
     if (j.contains("asset_class")        && !j["asset_class"].is_null())        r.asset_class        = j["asset_class"].get<std::string>();
     if (j.contains("project_id")         && !j["project_id"].is_null())         r.project_id         = j["project_id"].get<std::string>();

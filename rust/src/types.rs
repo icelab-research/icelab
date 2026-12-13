@@ -584,6 +584,8 @@ pub struct SearchResult {
     #[serde(default, deserialize_with = "deserialize_nullable_string")]
     pub asset_id: String,
     pub asset_class: Option<String>,
+    pub index: Option<String>,
+    pub model: Option<String>,
     #[serde(default)]
     pub project_id: Option<String>,
     /// similarity score, higher is better.
@@ -856,6 +858,8 @@ mod tests {
 
         let hit_with_hls: SearchResult = serde_json::from_value(serde_json::json!({
             "document_id": "doc-1",
+            "index": "footage",
+            "model": "v2",
             "score": 0.91,
             "start_ms": 1000,
             "end_ms": 5000,
@@ -881,6 +885,10 @@ mod tests {
             "match_type": "visual"
         }))
         .expect("search hit without hls_url should decode");
+        assert_eq!(hit_with_hls.index.as_deref(), Some("footage"));
+        assert_eq!(hit_with_hls.model.as_deref(), Some("v2"));
+        assert!(hit_without_hls.index.is_none());
+        assert!(hit_without_hls.model.is_none());
         assert!(hit_without_hls.hls_url.is_none());
         assert!(hit_without_hls.playback_url.is_none());
     }

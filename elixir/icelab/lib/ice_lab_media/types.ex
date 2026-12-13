@@ -141,6 +141,8 @@ defmodule IceLabMedia.Types do
   @typedoc "a single match returned by the search endpoint"
   @type search_result :: %{
           optional(:run_id) => String.t() | nil,
+          optional(:index) => String.t() | nil,
+          optional(:model) => String.t() | nil,
           optional(:playback_url) => String.t() | nil,
           optional(:hls_url) => String.t() | nil,
           document_id: String.t(),

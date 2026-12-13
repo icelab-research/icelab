@@ -29,7 +29,7 @@ class IceLabMediaModelsTest {
         assertEquals(null, assetWithoutHls.hlsUrl)
 
         val hitWithHls = Json.decodeFromString<SearchResult>(
-            """{"document_id":"d1","score":0.9,"start_ms":0,"end_ms":2000,"match_type":"visual","playback_url":"https://s3.example/v.mp4","hls_url":"https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8"}"""
+            """{"document_id":"d1","index":"footage","model":"v2","score":0.9,"start_ms":0,"end_ms":2000,"match_type":"visual","playback_url":"https://s3.example/v.mp4","hls_url":"https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8"}"""
         )
         assertEquals("https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8", hitWithHls.hlsUrl)
         assertEquals("https://s3.example/v.mp4", hitWithHls.playbackUrl)
@@ -38,6 +38,10 @@ class IceLabMediaModelsTest {
             """{"document_id":"d2","score":0.8,"start_ms":0,"end_ms":2000,"match_type":"visual"}"""
         )
         assertEquals(null, hitWithoutHls.hlsUrl)
+        assertEquals("footage", hitWithHls.index)
+        assertEquals("v2", hitWithHls.model)
+        assertEquals(null, hitWithoutHls.index)
+        assertEquals(null, hitWithoutHls.model)
 
         IceLabMediaClient("test-key").close()
     }

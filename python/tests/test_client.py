@@ -5,6 +5,7 @@ import httpx
 
 from icelab import (
     AsyncIceLabMedia,
+    SearchResult,
     IceLabMedia,
     IceLabMediaError,
     IceLabMediaPollTimeoutError,
@@ -152,6 +153,15 @@ class IceLabMediaClientTests(unittest.TestCase):
 
         self.assertEqual(seen["body"]["media_kind"], "video")
         self.assertNotIn("media_type", seen["body"])
+
+    def test_search_result_metadata(self) -> None:
+        hit = dict(document_id="d1", score=0.9, start_ms=0, end_ms=500, match_type="visual")
+        result = SearchResult.from_dict(dict(hit, index="footage", model="v2"))
+        self.assertEqual(result.index, "footage")
+        self.assertEqual(result.model, "v2")
+        legacy = SearchResult.from_dict(hit)
+        self.assertIsNone(legacy.index)
+        self.assertIsNone(legacy.model)
 
     def test_search_sends_request_object(self) -> None:
         seen = {}

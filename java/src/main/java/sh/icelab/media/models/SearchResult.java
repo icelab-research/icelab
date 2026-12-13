@@ -10,6 +10,8 @@ public class SearchResult {
     @JsonProperty("asset_class")   private String assetClass;
     @JsonProperty("project_id")    private String projectId;
     private float score;
+    private String index;
+    private String model;
     @JsonProperty("start_ms")      private long startMs;
     @JsonProperty("end_ms")        private long endMs;
     @JsonProperty("match_type")    private String matchType;
@@ -24,6 +26,8 @@ public class SearchResult {
     public String getAssetId()      { return assetId; }
     public String getAssetClass()   { return assetClass; }
     public String getProjectId()    { return projectId; }
+    public String getIndex()        { return index; }
+    public String getModel()        { return model; }
     public float getScore()         { return score; }
     public long getStartMs()        { return startMs; }
     public long getEndMs()          { return endMs; }

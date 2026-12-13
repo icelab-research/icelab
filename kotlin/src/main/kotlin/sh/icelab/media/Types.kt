@@ -272,6 +272,8 @@ data class SearchResult(
     @SerialName("run_id")        val runId: String? = null,
     @SerialName("playback_url")  val playbackUrl: String? = null,
     @SerialName("hls_url")       val hlsUrl: String? = null,
+    val index: String? = null,
+    val model: String? = null,
 )
 
 @Serializable

@@ -39,12 +39,15 @@ int main() {
 
     const auto hit = nlohmann::json{
         {"document_id", "doc_1"},
+        {"index", "footage"},
+        {"model", "v2"},
         {"playback_url", "https://cdn.example/play.mp4"},
         {"hls_url", "https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8"},
         {"thumbnail_url", "https://cdn.example/hit.jpg"},
         {"metadata", {{"tag", "demo"}}}
     }.get<icelab::SearchResult>();
-    if (hit.playback_url != "https://cdn.example/play.mp4" ||
+    if (hit.index != "footage" || hit.model != "v2" ||
+        hit.playback_url != "https://cdn.example/play.mp4" ||
         hit.clip_url != "https://cdn.example/play.mp4" ||
         hit.hls_url != "https://console.icelab.sh/api/v1/hls/tok/playlist.m3u8" ||
         hit.thumbnail_url != "https://cdn.example/hit.jpg" ||
@@ -68,7 +71,7 @@ int main() {
     // decoding into a reused object must not keep the previous custom metadata.
     auto reused = hit;
     nlohmann::json{{"document_id", "doc_3"}}.get_to(reused);
-    if (!reused.custom_metadata.is_null()) {
+    if (reused.index || reused.model || !reused.custom_metadata.is_null()) {
         return 1;
     }
 
