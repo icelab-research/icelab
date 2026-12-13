@@ -61,6 +61,8 @@ defmodule IceLabMedia do
     %Client{
       api_key: api_key,
       base_url: base_url,
+      started: System.monotonic_time(:millisecond),
+      user: Map.take(Keyword.get(opts, :user, %{}), [:id, :email, :name]),
       http_opts: Keyword.get(opts, :http_opts, [])
     }
   end
@@ -600,9 +602,31 @@ defmodule IceLabMedia do
   defp request(%Client{} = client, method, path, body \\ nil) do
     url = client.base_url <> path
 
+    mono = System.monotonic_time(:millisecond)
+
+    offset =
+      :calendar.datetime_to_gregorian_seconds(:calendar.local_time()) -
+        :calendar.datetime_to_gregorian_seconds(:calendar.universal_time())
+
+    user = if byte_size(URI.encode_query(client.user)) <= 2048, do: client.user, else: %{}
+
+    context =
+      URI.encode_query(
+        Map.merge(user, %{
+          sent_ms: System.system_time(:millisecond),
+          mono_ms: mono - (client.started || mono),
+          offset_min: round(offset / 60)
+        })
+      )
+
     base_opts = [
+      redirect: false,
       url: url,
-      headers: [{"authorization", "Bearer " <> client.api_key}],
+      headers: [
+        {"authorization", "Bearer " <> client.api_key},
+        {"x-icelab-client", "sdk-elixir"},
+        {"x-icelab-context", context}
+      ],
       decode_json: [keys: :atoms]
     ]
 
@@ -648,6 +672,7 @@ defmodule IceLabMedia do
 
   defp stringify_keys(v) when is_atom(v) and not is_boolean(v) and not is_nil(v),
     do: Atom.to_string(v)
+
   defp stringify_keys(list) when is_list(list), do: Enum.map(list, &stringify_keys/1)
   defp stringify_keys(v), do: v
 

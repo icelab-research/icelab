@@ -3,6 +3,7 @@
 #include <atomic>
 #include <algorithm>
 #include <chrono>
+#include <ctime>
 #include <functional>
 #include <future>
 #include <memory>
@@ -100,7 +101,7 @@ struct AlertHandle {
         if (thread_.joinable()) thread_.join();
         auto r = cpr::Delete(
             cpr::Url{base_url_ + "/api/v1/monitors/" + detail::path_segment(monitor_id)},
-            auth_,
+            auth_(false), cpr::Redirect{false},
             cpr::Timeout{5000}
         );
         auto delete_result = detail::handle_response<Empty>(r);
@@ -136,7 +137,7 @@ private:
     std::shared_ptr<std::mutex> stop_mutex_;
     std::thread thread_;
     std::string base_url_;
-    cpr::Header auth_;
+    std::function<cpr::Header(bool)> auth_;
     bool cleanup_done_ = false;
     std::optional<IceLabMediaError> cleanup_error_;
 };
@@ -156,11 +157,21 @@ public:
         }
     }
 
+    // return a separately scoped client for a reported end user.
+    IceLabMedia with_user(const std::string& id, const std::string& name = "",
+                          const std::string& email = "") const {
+        auto copy = *this;
+        copy.identity_ = "&id=" + detail::path_segment(id) + "&name=" + detail::path_segment(name)
+                       + "&email=" + detail::path_segment(email);
+        if (copy.identity_.size() > 2048) copy.identity_.clear();
+        return copy;
+    }
+
     // ── ingest ───────────────────────────────────────────────────────────
 
     std::future<Result<IngestResponse>> ingest(IngestRequest request) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url = std::move(base_url),
              auth     = std::move(auth),
@@ -168,8 +179,7 @@ public:
         {
             auto r = cpr::Post(
                 cpr::Url{base_url + "/api/v1/ingest"},
-                auth,
-                cpr::Header{{"Content-Type", "application/json"}},
+                auth(true), cpr::Redirect{false},
                 cpr::Body{to_json(request).dump()},
                 cpr::Timeout{detail::kTimeoutMs}
             );
@@ -181,7 +191,7 @@ public:
 
     std::future<Result<Task>> get_task(std::string task_id) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url = std::move(base_url),
              auth     = std::move(auth),
@@ -189,7 +199,7 @@ public:
         {
             auto r = cpr::Get(
                 cpr::Url{base_url + "/api/v1/tasks/" + detail::path_segment(task_id)},
-                auth,
+                auth(false), cpr::Redirect{false},
                 cpr::Timeout{detail::kTimeoutMs}
             );
             return detail::handle_response<Task>(r);
@@ -203,7 +213,7 @@ public:
         std::chrono::milliseconds timeout  = std::chrono::milliseconds{120'000}
     ) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url = std::move(base_url),
              auth     = std::move(auth),
@@ -217,7 +227,7 @@ public:
             while (clock::now() < deadline) {
                 auto r = cpr::Get(
                     cpr::Url{base_url + "/api/v1/tasks/" + detail::path_segment(task_id)},
-                    auth,
+                    auth(false), cpr::Redirect{false},
                     cpr::Timeout{detail::kTimeoutMs}
                 );
                 auto result = detail::handle_response<Task>(r);
@@ -244,13 +254,13 @@ public:
 
     std::future<Result<AssetListResponse>> list_assets(ListAssetsRequest request = {}) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url = std::move(base_url), auth = std::move(auth), request]()
         {
             auto r = cpr::Get(
                 cpr::Url{base_url + "/api/v1/assets"},
-                auth,
+                auth(false), cpr::Redirect{false},
                 cpr::Parameters{
                     {"page",  std::to_string(request.page)},
                     {"limit", std::to_string(request.limit)}
@@ -263,7 +273,7 @@ public:
 
     std::future<Result<Asset>> get_asset(std::string asset_id) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url  = std::move(base_url),
              auth      = std::move(auth),
@@ -271,7 +281,7 @@ public:
         {
             auto r = cpr::Get(
                 cpr::Url{base_url + "/api/v1/assets/" + detail::path_segment(asset_id)},
-                auth,
+                auth(false), cpr::Redirect{false},
                 cpr::Timeout{detail::kTimeoutMs}
             );
             return detail::handle_response<Asset>(r);
@@ -280,7 +290,7 @@ public:
 
     std::future<Result<Empty>> delete_asset(std::string asset_id) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url  = std::move(base_url),
              auth      = std::move(auth),
@@ -288,7 +298,7 @@ public:
         {
             auto r = cpr::Delete(
                 cpr::Url{base_url + "/api/v1/assets/" + detail::path_segment(asset_id)},
-                auth,
+                auth(false), cpr::Redirect{false},
                 cpr::Timeout{detail::kTimeoutMs}
             );
             return detail::handle_response<Empty>(r);
@@ -299,7 +309,7 @@ public:
 
     std::future<Result<SearchResponse>> search(SearchRequest request) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url = std::move(base_url),
              auth     = std::move(auth),
@@ -307,8 +317,7 @@ public:
         {
             auto r = cpr::Post(
                 cpr::Url{base_url + "/api/v1/search"},
-                auth,
-                cpr::Header{{"Content-Type", "application/json"}},
+                auth(true), cpr::Redirect{false},
                 cpr::Body{to_json(request).dump()},
                 cpr::Timeout{detail::kTimeoutMs}
             );
@@ -318,12 +327,12 @@ public:
 
     std::future<Result<PrefixListResponse>> list_prefixes() {
         auto base_url = base_url_;
-        auto auth = auth_header();
+        auto auth = request_headers();
         return std::async(std::launch::async,
             [base_url = std::move(base_url), auth = std::move(auth)]() {
                 auto r = cpr::Get(
                     cpr::Url{base_url + "/api/v1/prefixes"},
-                    auth,
+                    auth(false), cpr::Redirect{false},
                     cpr::Timeout{detail::kTimeoutMs}
                 );
                 return detail::handle_response<PrefixListResponse>(r);
@@ -335,7 +344,7 @@ public:
 
     std::future<Result<Monitor>> create_monitor(CreateMonitorRequest request) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url = std::move(base_url),
              auth     = std::move(auth),
@@ -343,8 +352,7 @@ public:
         {
             auto r = cpr::Post(
                 cpr::Url{base_url + "/api/v1/monitors"},
-                auth,
-                cpr::Header{{"Content-Type", "application/json"}},
+                auth(true), cpr::Redirect{false},
                 cpr::Body{to_json(request).dump()},
                 cpr::Timeout{detail::kTimeoutMs}
             );
@@ -354,13 +362,13 @@ public:
 
     std::future<Result<MonitorListResponse>> list_monitors() {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url = std::move(base_url), auth = std::move(auth)]()
         {
             auto r = cpr::Get(
                 cpr::Url{base_url + "/api/v1/monitors"},
-                auth,
+                auth(false), cpr::Redirect{false},
                 cpr::Timeout{detail::kTimeoutMs}
             );
             return detail::handle_response<MonitorListResponse>(r);
@@ -369,7 +377,7 @@ public:
 
     std::future<Result<Monitor>> get_monitor(std::string monitor_id) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url   = std::move(base_url),
              auth       = std::move(auth),
@@ -377,7 +385,7 @@ public:
         {
             auto r = cpr::Get(
                 cpr::Url{base_url + "/api/v1/monitors/" + detail::path_segment(monitor_id)},
-                auth,
+                auth(false), cpr::Redirect{false},
                 cpr::Timeout{detail::kTimeoutMs}
             );
             return detail::handle_response<Monitor>(r);
@@ -387,7 +395,7 @@ public:
     std::future<Result<Monitor>> update_monitor(std::string monitor_id,
                                                 UpdateMonitorRequest request) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url   = std::move(base_url),
              auth       = std::move(auth),
@@ -396,8 +404,7 @@ public:
         {
             auto r = cpr::Patch(
                 cpr::Url{base_url + "/api/v1/monitors/" + detail::path_segment(monitor_id)},
-                auth,
-                cpr::Header{{"Content-Type", "application/json"}},
+                auth(true), cpr::Redirect{false},
                 cpr::Body{to_json(request).dump()},
                 cpr::Timeout{detail::kTimeoutMs}
             );
@@ -407,7 +414,7 @@ public:
 
     std::future<Result<Empty>> delete_monitor(std::string monitor_id) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url   = std::move(base_url),
              auth       = std::move(auth),
@@ -415,7 +422,7 @@ public:
         {
             auto r = cpr::Delete(
                 cpr::Url{base_url + "/api/v1/monitors/" + detail::path_segment(monitor_id)},
-                auth,
+                auth(false), cpr::Redirect{false},
                 cpr::Timeout{detail::kTimeoutMs}
             );
             return detail::handle_response<Empty>(r);
@@ -429,7 +436,7 @@ public:
         int offset = 0
     ) {
         auto base_url = base_url_;
-        auto auth     = auth_header();
+        auto auth     = request_headers();
         return std::async(std::launch::async,
             [base_url     = std::move(base_url),
              auth         = std::move(auth),
@@ -440,7 +447,7 @@ public:
         {
             auto r = cpr::Get(
                 cpr::Url{base_url + "/api/v1/monitors/" + detail::path_segment(monitor_id) + "/events"},
-                auth,
+                auth(false), cpr::Redirect{false},
                 cpr::Parameters{
                     {"matched_only", matched_only ? "true" : "false"},
                     {"limit",        std::to_string(limit)},
@@ -474,12 +481,12 @@ public:
         AlertHandle handle;
         handle.monitor_id = create_result.value.id;
         handle.base_url_  = base_url_;
-        handle.auth_      = auth_header();
+        handle.auth_      = request_headers();
 
         // capture what the thread needs by value — stopped is a shared_ptr
         // so the thread and the (moved) handle share the same flag
         auto poll_base_url   = base_url_;
-        auto poll_auth       = auth_header();
+        auto poll_auth       = request_headers();
         auto poll_monitor_id = handle.monitor_id;
         auto stopped         = handle.stopped_;
         auto poll_error       = handle.poll_error_;
@@ -510,7 +517,7 @@ public:
                     auto r = cpr::Get(
                         cpr::Url{poll_base_url + "/api/v1/monitors/" +
                             detail::path_segment(poll_monitor_id) + "/events"},
-                        poll_auth,
+                        poll_auth(false), cpr::Redirect{false},
                         cpr::Parameters{
                             {"matched_only", "true"},
                             {"limit",        "100"},
@@ -607,8 +614,32 @@ private:
     std::string api_key_;
     std::string base_url_;
 
-    cpr::Header auth_header() const {
-        return cpr::Header{{"Authorization", "Bearer " + api_key_}};
+    std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
+    std::string identity_;
+
+    // create headers at send time, including repeated monitor polls.
+    std::function<cpr::Header(bool)> request_headers() const {
+        return [key = api_key_, started = started_, identity = identity_](bool json) {
+            using namespace std::chrono;
+            const auto now = system_clock::now();
+            auto t = system_clock::to_time_t(now);
+            std::tm local{};
+#ifdef _WIN32
+            localtime_s(&local, &t);
+            auto offset = (_mkgmtime(&local) - t) / 60;
+#else
+            localtime_r(&t, &local);
+            auto offset = local.tm_gmtoff / 60;
+#endif
+            auto context = "sent_ms=" + std::to_string(duration_cast<milliseconds>(now.time_since_epoch()).count())
+                + "&mono_ms=" + std::to_string(duration_cast<milliseconds>(steady_clock::now() - started).count())
+                + "&offset_min=" + std::to_string(offset) + identity;
+            cpr::Header headers{{"Authorization", "Bearer " + key},
+                                {"X-IceLab-Context", context},
+                                {"X-IceLab-Client", "sdk-cpp;cpus=" + std::to_string(std::thread::hardware_concurrency())}};
+            if (json) headers["Content-Type"] = "application/json";
+            return headers;
+        };
     }
 };
 

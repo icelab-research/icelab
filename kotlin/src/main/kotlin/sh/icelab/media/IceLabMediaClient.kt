@@ -27,11 +27,16 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * call [close] when done to release the underlying HTTP connection pool.
  */
-class IceLabMediaClient(
+class IceLabMediaClient @JvmOverloads constructor(
     private val apiKey: String,
     baseUrl: String = "https://api.icelab.sh",
+    user: Map<String, String> = emptyMap(),
 ) : AutoCloseable {
 
+    private val started = System.nanoTime()
+    private val identity = user.filterKeys { it in setOf("id", "name", "email") }
+        .entries.joinToString("") { (key, value) -> "&$key=" + java.net.URLEncoder.encode(value, "UTF-8") }
+        .takeIf { it.length <= 2048 }.orEmpty()
     private val baseUrl = baseUrl.trimEnd('/')
 
     private val json = Json {
@@ -40,7 +45,13 @@ class IceLabMediaClient(
     }
 
     private val http = HttpClient(CIO) {
+        followRedirects = false
         defaultRequest {
+            val now = java.time.OffsetDateTime.now()
+            val elapsed = (System.nanoTime() - started) / 1_000_000
+            header("X-IceLab-Context", "sent_ms=${now.toInstant().toEpochMilli()}&mono_ms=$elapsed" +
+                "&offset_min=${now.offset.totalSeconds / 60}$identity")
+            header("X-IceLab-Client", "sdk-kotlin;cpus=" + Runtime.getRuntime().availableProcessors())
             bearerAuth(apiKey)
         }
         install(ContentNegotiation) {

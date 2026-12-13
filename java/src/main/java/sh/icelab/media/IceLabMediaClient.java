@@ -31,6 +31,8 @@ import java.util.function.Consumer;
  */
 public class IceLabMediaClient {
 
+    private final long started = System.nanoTime();
+    private final String identity;
     private final String baseUrl;
     private final String apiKey;
     private final HttpClient http;
@@ -51,6 +53,7 @@ public class IceLabMediaClient {
         }
         this.baseUrl = builder.baseUrl.replaceAll("/+$", "");
         this.apiKey  = builder.apiKey;
+        this.identity = builder.identity;
         this.http    = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -66,8 +69,15 @@ public class IceLabMediaClient {
      */
 
     private HttpRequest.Builder baseRequest(String path) {
+        var now = java.time.OffsetDateTime.now();
+        String context = "sent_ms=" + now.toInstant().toEpochMilli()
+            + "&mono_ms=" + (System.nanoTime() - started) / 1_000_000
+            + "&offset_min=" + now.getOffset().getTotalSeconds() / 60
+            + (identity.length() <= 2048 ? identity : "");
         return HttpRequest.newBuilder()
+            .header("X-IceLab-Context", context)
             .uri(URI.create(baseUrl + path))
+            .header("X-IceLab-Client", "sdk-java;cpus=" + Runtime.getRuntime().availableProcessors())
             .header("Authorization", "Bearer " + apiKey)
             .header("Content-Type", "application/json")
             .timeout(Duration.ofSeconds(30));
@@ -597,6 +607,18 @@ public class IceLabMediaClient {
 
     public static class Builder {
         private String apiKey;
+        private String identity = "";
+
+        /** Attach optional reported user details to this client. */
+        public Builder user(String id, String name, String email) {
+            identity = "&id=" + encodeUserField(id) + "&name=" + encodeUserField(name)
+                + "&email=" + encodeUserField(email);
+            return this;
+        }
+
+        private static String encodeUserField(String value) {
+            return java.net.URLEncoder.encode(value == null ? "" : value, java.nio.charset.StandardCharsets.UTF_8);
+        }
         private String baseUrl = "https://api.icelab.sh";
 
         /**

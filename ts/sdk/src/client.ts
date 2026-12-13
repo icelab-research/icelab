@@ -226,6 +226,8 @@ export type IceLabMediaOptions = {
   baseUrl?: string;
   /** API key sent as a bearer token */
   apiKey: string;
+  /** Optional reported user for this client. Never used for authorization. */
+  user?: { id?: string; name?: string; email?: string };
   /** per-request fetch timeout in ms; defaults to 30 000 */
   timeoutMs?: number;
 };
@@ -245,11 +247,22 @@ export class IceLabMedia {
   private readonly headers: Record<string, string>;
   private readonly timeoutMs: number;
 
-  constructor({ baseUrl, apiKey, timeoutMs = 30_000 }: IceLabMediaOptions) {
+  private readonly started = performance.now();
+  private readonly identity: string;
+
+  constructor({ baseUrl, apiKey, user, timeoutMs = 30_000 }: IceLabMediaOptions) {
     // strip trailing slash so every path concat is predictable
     this.baseUrl = resolveBaseUrl(baseUrl).replace(/\/$/, "");
+    const identity = new URLSearchParams();
+    if (user?.id) identity.set("id", user.id);
+    if (user?.name) identity.set("name", user.name);
+    if (user?.email) identity.set("email", user.email);
+    this.identity = identity.toString();
     this.headers = {
       Authorization: `Bearer ${apiKey}`,
+      "X-IceLab-Client": typeof navigator === "undefined"
+        ? "sdk-typescript"
+        : `sdk-typescript;cpus=${navigator.hardwareConcurrency || 0}`,
     };
     this.timeoutMs = timeoutMs;
   }
@@ -310,7 +323,14 @@ export class IceLabMedia {
     const url = `${this.baseUrl}${path}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const now = new Date();
+    const context = new URLSearchParams(this.identity.length <= 2048 ? this.identity : "");
+    context.set("sent_ms", String(now.getTime()));
+    context.set("mono_ms", String(Math.floor(performance.now() - this.started)));
+    context.set("offset_min", String(-now.getTimezoneOffset()));
+    headers = { ...headers, "X-IceLab-Context": context.toString() };
     const init: RequestInit = {
+      redirect: "error",
       method,
       headers: {
         ...this.headers,

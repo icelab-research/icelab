@@ -23,6 +23,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"runtime"
 	"strconv"
 	"sync"
 	"time"
@@ -31,6 +32,8 @@ import (
 // Client is the ice lab media api client.
 // It is safe for concurrent use; create one and reuse it.
 type Client struct {
+	started    time.Time
+	identity   string
 	baseURL    string
 	apiKey     string
 	httpClient *http.Client
@@ -42,6 +45,7 @@ type Client struct {
 // apiKey is sent as a bearer token on every request.
 func New(baseURL, apiKey string) *Client {
 	return &Client{
+		started: time.Now(),
 		baseURL: baseURL,
 		apiKey:  apiKey,
 		httpClient: &http.Client{
@@ -53,7 +57,14 @@ func New(baseURL, apiKey string) *Client {
 // NewWithHTTPClient creates a client using a custom *http.Client.
 // Useful for setting custom timeouts, transports, or test doubles.
 func NewWithHTTPClient(baseURL, apiKey string, httpClient *http.Client) *Client {
-	return &Client{baseURL: baseURL, apiKey: apiKey, httpClient: httpClient}
+	return &Client{started: time.Now(), baseURL: baseURL, apiKey: apiKey, httpClient: httpClient}
+}
+
+// WithUser returns a client scoped to a reported end user. Empty fields are optional.
+func (c *Client) WithUser(id, name, email string) *Client {
+	next := *c
+	next.identity = url.Values{"id": {id}, "name": {name}, "email": {email}}.Encode()
+	return &next
 }
 
 // ── internal helpers ──────────────────────────────────────────────────────
@@ -73,12 +84,24 @@ func (c *Client) do(ctx context.Context, method, path string, body any, out any)
 		return fmt.Errorf("icelab: build request: %w", err)
 	}
 
+	req.Header.Set("X-IceLab-Client", "sdk-go;os="+runtime.GOOS+";arch="+runtime.GOARCH+";cpus="+strconv.Itoa(runtime.NumCPU()))
+	now := time.Now()
+	_, offset := now.Zone()
+	contextHeader := fmt.Sprintf("sent_ms=%d&mono_ms=%d&offset_min=%d", now.UnixMilli(), now.Sub(c.started).Milliseconds(), offset/60)
+	if c.identity != "" && len(c.identity) <= 2048 {
+		contextHeader += "&" + c.identity
+	}
+	req.Header.Set("X-IceLab-Context", contextHeader)
 	req.Header.Set("Authorization", "Bearer "+c.apiKey)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	resp, err := c.httpClient.Do(req)
+	client := *c.httpClient
+	if c.identity != "" {
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("icelab: http: %w", err)
 	}

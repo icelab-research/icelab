@@ -11,11 +11,13 @@ defmodule IceLabMedia.Client do
   """
 
   @enforce_keys [:api_key, :base_url]
-  defstruct [:api_key, :base_url, http_opts: []]
+  defstruct [:api_key, :base_url, started: nil, user: %{}, http_opts: []]
 
   @type t :: %__MODULE__{
           api_key: String.t(),
           base_url: String.t(),
+          started: integer() | nil,
+          user: map(),
           http_opts: keyword()
         }
 end

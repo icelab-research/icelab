@@ -5,8 +5,10 @@ small wire-format helpers shared by the sync and async clients.
 from __future__ import annotations
 
 import json
+import time
+from datetime import datetime
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import httpx
 
@@ -177,3 +179,29 @@ def _normalize_file_content(value: Any) -> Any:
     if isinstance(value, bytearray):
         return bytes(value)
     return value
+
+
+def request_context(started: int, user: Mapping[str, str]) -> str:
+    """report the client clock and only explicitly supplied user fields."""
+    now = datetime.now().astimezone()
+    offset = now.utcoffset()
+    clock = urlencode({
+        "sent_ms": int(now.timestamp() * 1000),
+        "mono_ms": (time.monotonic_ns() - started) // 1_000_000,
+        "offset_min": int(offset.total_seconds() / 60) if offset else 0,
+    })
+    identity = urlencode({k: user[k] for k in ("id", "name", "email") if user.get(k)})
+    return clock + ("&" + identity if identity and len(identity) <= 2048 else "")
+
+
+def client_label() -> str:
+    import os
+    import platform
+    import sys
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        sdk = "sdk-python/" + version("icelab-media")
+    except PackageNotFoundError:
+        sdk = "sdk-python"
+    return f"{sdk};os={sys.platform};arch={platform.machine()};cpus={os.cpu_count() or 0}"

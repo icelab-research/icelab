@@ -13,6 +13,8 @@ import httpx
 
 from ._wire import (
     ALERT_EVENT_MAX_PAGES,
+    client_label,
+    request_context,
     MonitorEventPager,
     build_alert_monitor_request,
     build_file_ingest_payload,
@@ -58,20 +60,24 @@ class AsyncIceLabMedia:
         base_url: str,
         api_key: str,
         timeout_ms: int = 30_000,
+        user: Optional[dict[str, str]] = None,
         transport: Optional[httpx.AsyncBaseTransport] = None,
     ) -> None:
         """create a configured async ice lab media client."""
+        self._started = time.monotonic_ns()
+        self._user = dict(user or {})
         self._base_url = base_url.rstrip("/")
         self._timeout_ms = timeout_ms
         self._client = httpx.AsyncClient(
             base_url=self._base_url,
-            headers={"Authorization": f"Bearer {api_key}"},
+            headers={"Authorization": f"Bearer {api_key}", "X-IceLab-Client": client_label()},
             timeout=timeout_ms / 1000,
             transport=transport,
         )
 
     async def _request(self, method: str, path: str, **kwargs: Any) -> Any:
         """send one request and decode the response body."""
+        kwargs["headers"] = {**kwargs.get("headers", {}), "X-IceLab-Context": request_context(self._started, self._user)}
         try:
             response = await self._client.request(method, path, **kwargs)
         except httpx.TimeoutException as exc:

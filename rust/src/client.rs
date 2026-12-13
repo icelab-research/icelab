@@ -38,6 +38,8 @@ fn is_retryable_alert_error(error: &IceLabMediaError) -> bool {
 pub struct IceLabMedia {
     base_url: String,
     http: Client,
+    started: Instant,
+    identity: Option<header::HeaderValue>,
 }
 
 impl IceLabMedia {
@@ -60,16 +62,62 @@ impl IceLabMedia {
 
         let mut default_headers = header::HeaderMap::new();
         default_headers.insert(header::AUTHORIZATION, auth_value);
+        let label = format!(
+            "sdk-rust/{};os={};arch={};cpus={}",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            std::thread::available_parallelism().map_or(0, usize::from)
+        );
+        if let Ok(value) = header::HeaderValue::from_str(&label) {
+            default_headers.insert("x-icelab-client", value);
+        }
 
         let http = Client::builder()
             .default_headers(default_headers)
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("failed to build http client");
 
         Self {
             base_url: base_url.into(),
             http,
+            started: Instant::now(),
+            identity: None,
         }
+    }
+
+    /// Scope this client to an optional reported user. Empty fields are omitted by the API.
+    pub fn with_user(mut self, id: &str, name: &str, email: &str) -> Self {
+        let fields = [("id", id), ("name", name), ("email", email)];
+        let form = form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(fields)
+            .finish();
+        self.identity = (form.len() <= 2048).then_some(form).and_then(|q| {
+            let mut value = header::HeaderValue::from_str(&q).ok()?;
+            value.set_sensitive(true);
+            Some(value)
+        });
+        self
+    }
+
+    fn request(&self, method: reqwest::Method, url: String) -> reqwest::RequestBuilder {
+        let now = chrono::Local::now();
+        let mut context = format!(
+            "sent_ms={}&mono_ms={}&offset_min={}",
+            now.timestamp_millis(),
+            self.started.elapsed().as_millis(),
+            now.offset().local_minus_utc() / 60
+        );
+        if let Some(user) = self.identity.as_ref().and_then(|v| v.to_str().ok()) {
+            context.push('&');
+            context.push_str(user);
+        }
+        let mut value = header::HeaderValue::from_str(&context).expect("encoded request context");
+        value.set_sensitive(true);
+        self.http
+            .request(method, url)
+            .header("x-icelab-context", value)
     }
 
     // ─── internal helpers ─────────────────────────────────────────────────────
@@ -134,8 +182,7 @@ impl IceLabMedia {
         request: &IngestRequest,
     ) -> Result<IngestResponse, IceLabMediaError> {
         let response = self
-            .http
-            .post(self.url("/api/v1/ingest"))
+            .request(reqwest::Method::POST, self.url("/api/v1/ingest"))
             .json(request)
             .send()
             .await?;
@@ -164,11 +211,13 @@ impl IceLabMedia {
     /// ```
     pub async fn get_task(&self, task_id: impl Into<String>) -> Result<Task, IceLabMediaError> {
         let response = self
-            .http
-            .get(self.url(&format!(
-                "/api/v1/tasks/{}",
-                Self::path_segment(&task_id.into())
-            )))
+            .request(
+                reqwest::Method::GET,
+                self.url(&format!(
+                    "/api/v1/tasks/{}",
+                    Self::path_segment(&task_id.into())
+                )),
+            )
             .send()
             .await?;
 
@@ -244,7 +293,7 @@ impl IceLabMedia {
         page: Option<u32>,
         limit: Option<u32>,
     ) -> Result<AssetListResponse, IceLabMediaError> {
-        let mut request = self.http.get(self.url("/api/v1/assets"));
+        let mut request = self.request(reqwest::Method::GET, self.url("/api/v1/assets"));
 
         if let Some(p) = page {
             request = request.query(&[("page", p)]);
@@ -275,11 +324,13 @@ impl IceLabMedia {
     /// ```
     pub async fn get_asset(&self, id: impl Into<String>) -> Result<Asset, IceLabMediaError> {
         let response = self
-            .http
-            .get(self.url(&format!(
-                "/api/v1/assets/{}",
-                Self::path_segment(&id.into())
-            )))
+            .request(
+                reqwest::Method::GET,
+                self.url(&format!(
+                    "/api/v1/assets/{}",
+                    Self::path_segment(&id.into())
+                )),
+            )
             .send()
             .await?;
 
@@ -308,11 +359,13 @@ impl IceLabMedia {
     /// ```
     pub async fn delete_asset(&self, id: impl Into<String>) -> Result<(), IceLabMediaError> {
         let response = self
-            .http
-            .delete(self.url(&format!(
-                "/api/v1/assets/{}",
-                Self::path_segment(&id.into())
-            )))
+            .request(
+                reqwest::Method::DELETE,
+                self.url(&format!(
+                    "/api/v1/assets/{}",
+                    Self::path_segment(&id.into())
+                )),
+            )
             .send()
             .await?;
 
@@ -348,8 +401,7 @@ impl IceLabMedia {
         request: &SearchRequest,
     ) -> Result<SearchResponse, IceLabMediaError> {
         let response = self
-            .http
-            .post(self.url("/api/v1/search"))
+            .request(reqwest::Method::POST, self.url("/api/v1/search"))
             .json(request)
             .send()
             .await?;
@@ -359,7 +411,10 @@ impl IceLabMedia {
 
     /// List native transcript prefixes visible to this API key.
     pub async fn list_prefixes(&self) -> Result<PrefixListResponse, IceLabMediaError> {
-        let response = self.http.get(self.url("/api/v1/prefixes")).send().await?;
+        let response = self
+            .request(reqwest::Method::GET, self.url("/api/v1/prefixes"))
+            .send()
+            .await?;
         Ok(Self::check(response).await?.json().await?)
     }
 
@@ -371,8 +426,7 @@ impl IceLabMedia {
         request: &CreateMonitorRequest,
     ) -> Result<Monitor, IceLabMediaError> {
         let response = self
-            .http
-            .post(self.url("/api/v1/monitors"))
+            .request(reqwest::Method::POST, self.url("/api/v1/monitors"))
             .json(request)
             .send()
             .await?;
@@ -382,7 +436,10 @@ impl IceLabMedia {
 
     /// List all monitors.
     pub async fn list_monitors(&self) -> Result<MonitorListResponse, IceLabMediaError> {
-        let response = self.http.get(self.url("/api/v1/monitors")).send().await?;
+        let response = self
+            .request(reqwest::Method::GET, self.url("/api/v1/monitors"))
+            .send()
+            .await?;
 
         Ok(Self::check(response).await?.json().await?)
     }
@@ -393,8 +450,10 @@ impl IceLabMedia {
         monitor_id: impl Into<String>,
     ) -> Result<Monitor, IceLabMediaError> {
         let response = self
-            .http
-            .get(self.url(&format!("/api/v1/monitors/{}", monitor_id.into())))
+            .request(
+                reqwest::Method::GET,
+                self.url(&format!("/api/v1/monitors/{}", monitor_id.into())),
+            )
             .send()
             .await?;
 
@@ -408,8 +467,10 @@ impl IceLabMedia {
         request: &UpdateMonitorRequest,
     ) -> Result<Monitor, IceLabMediaError> {
         let response = self
-            .http
-            .patch(self.url(&format!("/api/v1/monitors/{}", monitor_id.into())))
+            .request(
+                reqwest::Method::PATCH,
+                self.url(&format!("/api/v1/monitors/{}", monitor_id.into())),
+            )
             .json(request)
             .send()
             .await?;
@@ -423,8 +484,10 @@ impl IceLabMedia {
         monitor_id: impl Into<String>,
     ) -> Result<(), IceLabMediaError> {
         let response = self
-            .http
-            .delete(self.url(&format!("/api/v1/monitors/{}", monitor_id.into())))
+            .request(
+                reqwest::Method::DELETE,
+                self.url(&format!("/api/v1/monitors/{}", monitor_id.into())),
+            )
             .send()
             .await?;
 
@@ -440,9 +503,10 @@ impl IceLabMedia {
         limit: Option<u64>,
         offset: Option<u64>,
     ) -> Result<MonitorEventListResponse, IceLabMediaError> {
-        let mut request = self
-            .http
-            .get(self.url(&format!("/api/v1/monitors/{}/events", monitor_id.into())));
+        let mut request = self.request(
+            reqwest::Method::GET,
+            self.url(&format!("/api/v1/monitors/{}/events", monitor_id.into())),
+        );
 
         if let Some(v) = matched_only {
             request = request.query(&[("matched_only", v.to_string())]);
