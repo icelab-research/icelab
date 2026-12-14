@@ -7,6 +7,7 @@
 
 mod config;
 mod error;
+pub mod log;
 mod pipeline;
 pub mod propagation;
 pub mod usage;
@@ -15,4 +16,6 @@ pub use config::{
     Config, DEFAULT_ENDPOINT, DEFAULT_ENVIRONMENT, DEFAULT_EXPORT_TIMEOUT, DEFAULT_METRICS_INTERVAL,
 };
 pub use error::Error;
-pub use pipeline::{build_layers, init, init_with_filter, Guard, Layers};
+pub use pipeline::{
+    build_layers, client_layer, init, init_with_filter, server_layers, Guard, Layers,
+};

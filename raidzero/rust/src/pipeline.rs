@@ -38,6 +38,24 @@ pub struct Guard {
 }
 
 impl Guard {
+    /// build spans with explicit timestamps on this pipeline.
+    pub(crate) fn tracer(
+        &self,
+        scope: &'static str,
+    ) -> Option<opentelemetry_sdk::trace::SdkTracer> {
+        self.tracer_provider
+            .as_ref()
+            .map(|provider| provider.tracer(scope))
+    }
+
+    /// emit structured log bodies directly, bypassing process-wide subscribers.
+    pub(crate) fn logger(&self, scope: &'static str) -> Option<opentelemetry_sdk::logs::SdkLogger> {
+        use opentelemetry::logs::LoggerProvider as _;
+        self.logger_provider
+            .as_ref()
+            .map(|provider| provider.logger(scope))
+    }
+
     /// creates an inert guard used when telemetry is disabled.
     pub fn disabled() -> Self {
         Self {
@@ -127,12 +145,110 @@ where
     pub meter_provider: Option<SdkMeterProvider>,
 }
 
+/// trace-only layer for commands and stdio servers.
+/// create local spans for propagation. only read exporter settings when explicitly enabled.
+pub fn client_layer<S>(
+    service: &'static str,
+    export: bool,
+) -> (
+    OpenTelemetryLayer<S, opentelemetry_sdk::trace::SdkTracer>,
+    Guard,
+)
+where
+    S: Subscriber + for<'span> LookupSpan<'span>,
+{
+    if let Some(mut cfg) = export
+        .then(|| Config::from_env(service).ok().flatten())
+        .flatten()
+    {
+        cfg.enable_logs = false;
+        cfg.enable_metrics = false;
+        if let Ok((
+            Layers {
+                trace_layer: Some(layer),
+                ..
+            },
+            guard,
+        )) = server_layers(cfg)
+        {
+            return (layer, guard);
+        }
+    }
+    global::set_text_map_propagator(TraceContextPropagator::new());
+    let provider = SdkTracerProvider::builder().build();
+    let layer = tracing_opentelemetry::layer().with_tracer(provider.tracer(service));
+    let mut guard = Guard::disabled();
+    guard.tracer_provider = Some(provider);
+    guard.closed.store(false, Ordering::Release);
+    (layer, guard)
+}
+
 /// builds Raidzero OTLP providers and `tracing_subscriber` layers without
 /// touching the global subscriber.
 ///
 /// registers the W3C `TraceContextPropagator` and global meter provider when
 /// metrics are enabled so [`crate::usage`] helpers work out of the box.
 pub fn build_layers<S>(config: Config) -> Result<(Layers<S>, Guard), Error>
+where
+    S: Subscriber + for<'span> LookupSpan<'span>,
+{
+    let sampler = Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(config.sample_ratio)));
+    layers_with_sampler(config, sampler)
+}
+
+/// public ingress owns its sampling budget even when a remote client sets the sampled flag.
+pub fn server_layers<S>(config: Config) -> Result<(Layers<S>, Guard), Error>
+where
+    S: Subscriber + for<'span> LookupSpan<'span>,
+{
+    let sampler = IngressSampler(Sampler::TraceIdRatioBased(config.sample_ratio));
+    layers_with_sampler(config, sampler)
+}
+
+// use fresh entropy at the public boundary without changing the distributed trace id.
+// downstream local spans follow the decision made for the server span.
+#[derive(Clone, Debug)]
+struct IngressSampler(Sampler);
+
+impl opentelemetry_sdk::trace::ShouldSample for IngressSampler {
+    fn should_sample(
+        &self,
+        parent: Option<&opentelemetry::Context>,
+        trace_id: opentelemetry::trace::TraceId,
+        name: &str,
+        kind: &opentelemetry::trace::SpanKind,
+        attributes: &[KeyValue],
+        links: &[opentelemetry::trace::Link],
+    ) -> opentelemetry::trace::SamplingResult {
+        use opentelemetry::trace::TraceContextExt;
+        use opentelemetry_sdk::trace::{IdGenerator, RandomIdGenerator};
+        if let Some(cx) = parent.filter(|cx| cx.has_active_span()) {
+            let span = cx.span();
+            let context = span.span_context();
+            if !context.is_remote() {
+                let sampler = if context.is_sampled() {
+                    Sampler::AlwaysOn
+                } else {
+                    Sampler::AlwaysOff
+                };
+                return sampler.should_sample(parent, trace_id, name, kind, attributes, links);
+            }
+        }
+        self.0.should_sample(
+            parent,
+            RandomIdGenerator::default().new_trace_id(),
+            name,
+            kind,
+            attributes,
+            links,
+        )
+    }
+}
+
+fn layers_with_sampler<S>(
+    config: Config,
+    sampler: impl opentelemetry_sdk::trace::ShouldSample + 'static,
+) -> Result<(Layers<S>, Guard), Error>
 where
     S: Subscriber + for<'span> LookupSpan<'span>,
 {
@@ -168,8 +284,6 @@ where
             .build()
             .map_err(|e| Error::ExporterBuild(format!("traces: {e}")))?;
 
-        let sampler =
-            Sampler::ParentBased(Box::new(Sampler::TraceIdRatioBased(config.sample_ratio)));
         let provider = SdkTracerProvider::builder()
             .with_resource(resource.clone())
             .with_sampler(sampler)
@@ -274,7 +388,12 @@ fn build_resource(config: &Config) -> Resource {
         KeyValue::new("telemetry.sdk.name", "raidzero-otel"),
         KeyValue::new("telemetry.sdk.version", env!("CARGO_PKG_VERSION")),
         KeyValue::new("telemetry.sdk.language", "rust"),
+        KeyValue::new("os.type", std::env::consts::OS),
+        KeyValue::new("host.arch", std::env::consts::ARCH),
     ];
+    if let Ok(count) = std::thread::available_parallelism() {
+        attrs.push(KeyValue::new("host.cpu.logical.count", count.get() as i64));
+    }
     if let Some(version) = &config.service_version {
         attrs.push(KeyValue::new("service.version", version.clone()));
     }

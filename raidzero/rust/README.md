@@ -37,6 +37,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 If your service already builds a `tracing_subscriber::Registry`, call `raidzero_otel::build_layers(cfg)` and attach `layers.trace_layer` and `layers.log_layer`.
 
+## Request logging
+
+Create one logger from the application guard. Wrap each handler inside its server span.
+Set `capture_content` to `true` only when the project allows content. It controls
+request bodies and prepared SQL templates. The SDK records host details on the
+OpenTelemetry resource at startup.
+
+```rust
+let logger = guard.request_logger(capture_content);
+logger.scope(request_id, async {
+    raidzero_otel::log::attribute("user.id", verified_id);
+    raidzero_otel::log::set("search.request", || serde_json::json!({"query": query}));
+    handle_request().await
+}).instrument(server_span).await
+```
+
+`log::set` replaces one named section. Use `log::capture` with an explicit
+`log::Fields` projection for typed responses. Wrap any participating child future
+in `log::inherit` before spawning it. The last participant emits one correlated
+`raidzero.request` body. Keep credentials and media out of projections. The
+built-in text filter is best effort.
+
 ## Environment variables (`Config::from_env`)
 
 | Variable | Default | Notes |
