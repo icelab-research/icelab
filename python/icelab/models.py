@@ -39,6 +39,36 @@ IngestFile = Union[bytes, bytearray, memoryview, BinaryIO]
 ApiErrorCode = str
 
 
+class _SegmentationSpanLabels(TypedDict, total=False):
+    phase: Optional[str]
+    start_reason: Optional[str]
+
+
+class SegmentationSpan(_SegmentationSpanLabels):
+    start_ms: int
+    end_ms: int
+
+
+class _FixedTemporalSegmentation(TypedDict, total=False):
+    mode: Optional[Literal["fixed"]]
+    window_s: Optional[int]
+    stride_s: Optional[int]
+
+
+class _DynamicTemporalOptions(TypedDict, total=False):
+    min_segment_s: Optional[float]
+    max_segment_s: Optional[float]
+    segments: Optional[List[SegmentationSpan]]
+
+
+class _DynamicTemporalSegmentation(_DynamicTemporalOptions):
+    mode: Literal["dynamic"]
+
+
+class Segmentation(TypedDict, total=False):
+    temporal: Optional[Union[_FixedTemporalSegmentation, _DynamicTemporalSegmentation]]
+
+
 class _IngestOptional(TypedDict, total=False):
     asset_class: str
     project_id: str
@@ -48,6 +78,7 @@ class _IngestOptional(TypedDict, total=False):
     types: List[MediaSearchType]
     prefix: str
     transcript_only: bool
+    segmentation: Segmentation
 
 
 class UrlIngestRequest(_IngestOptional):
@@ -95,6 +126,7 @@ class SearchRequest(TypedDict, total=False):
     threshold: float
     page: int
     limit: int
+    refine: bool
 
 
 class PollTaskOptions(TypedDict, total=False):
@@ -231,6 +263,7 @@ class SearchResult:
     hls_url: Optional[str] = None
     index: Optional[str] = None
     model: Optional[str] = None
+    refined: Optional[bool] = None
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any]) -> "SearchResult":
@@ -252,6 +285,7 @@ class SearchResult:
             hls_url=d.get("hls_url"),
             index=d.get("index"),
             model=d.get("model"),
+            refined=d.get("refined"),
         )
 
 

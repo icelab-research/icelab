@@ -68,7 +68,7 @@ def build_file_ingest_payload(
     if transcript_only is not None:
         fields["transcript_only"] = str(bool(transcript_only)).lower()
 
-    for key in ("metadata", "types"):
+    for key in ("metadata", "types", "segmentation"):
         value = request.get(key)
         if value is not None:
             fields[key] = json.dumps(value, separators=(",", ":"))

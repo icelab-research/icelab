@@ -93,6 +93,30 @@ type AssetListResponse struct {
 
 // ── ingest ────────────────────────────────────────────────────────────────
 
+// Segmentation configures how video is divided for indexing.
+type Segmentation struct {
+	Temporal TemporalSegmentation `json:"temporal"`
+}
+
+// TemporalSegmentation defaults to fixed mode. Use the bounds and spans only
+// with dynamic mode, and the window and stride only with fixed mode.
+type TemporalSegmentation struct {
+	Mode        string              `json:"mode,omitempty"`
+	WindowS     uint32              `json:"window_s,omitempty"`
+	StrideS     uint32              `json:"stride_s,omitempty"`
+	MinSegmentS float64             `json:"min_segment_s,omitempty"`
+	MaxSegmentS float64             `json:"max_segment_s,omitempty"`
+	Segments    *[]SegmentationSpan `json:"segments,omitempty"`
+}
+
+// SegmentationSpan supplies a time range in milliseconds for one asset.
+type SegmentationSpan struct {
+	StartMs     uint64  `json:"start_ms"`
+	EndMs       uint64  `json:"end_ms"`
+	Phase       *string `json:"phase,omitempty"`
+	StartReason *string `json:"start_reason,omitempty"`
+}
+
 type IngestRequest struct {
 	Source         string            `json:"source"` // "url" | "s3"
 	AssetID        string            `json:"asset_id"`
@@ -106,6 +130,7 @@ type IngestRequest struct {
 	MetadataValues map[string]any    `json:"-"`
 	Prefix         string            `json:"prefix,omitempty"`
 	TranscriptOnly bool              `json:"transcript_only,omitempty"`
+	Segmentation   *Segmentation     `json:"segmentation,omitempty"`
 }
 
 func (request IngestRequest) MarshalJSON() ([]byte, error) {
@@ -182,6 +207,7 @@ type SearchRequest struct {
 	Threshold  float64  `json:"threshold,omitempty"`
 	Page       int      `json:"page,omitempty"`
 	Limit      int      `json:"limit,omitempty"`
+	Refine     bool     `json:"refine,omitempty"` // refine visual hit bounds for text queries
 }
 
 type SearchResult struct {
@@ -201,6 +227,7 @@ type SearchResult struct {
 	PlaybackURL  string  `json:"playback_url,omitempty"`
 	HlsURL       string  `json:"hls_url,omitempty"`
 	ClipURL      string  `json:"clip_url,omitempty"`
+	Refined      *bool   `json:"refined,omitempty"` // set when refinement changed the hit bounds
 }
 
 type SearchResponse struct {

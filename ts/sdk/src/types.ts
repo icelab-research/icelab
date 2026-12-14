@@ -51,6 +51,25 @@ export type PageInfo = {
 
 // ─── ingest ──────────────────────────────────────────────────────────────────
 
+export type SegmentationSpan = {
+  start_ms: number;
+  end_ms: number;
+  phase?: string | null;
+  start_reason?: string | null;
+};
+
+export type Segmentation = {
+  temporal?:
+    | { mode?: "fixed" | null; window_s?: number | null; stride_s?: number | null }
+    | {
+        mode: "dynamic";
+        min_segment_s?: number | null;
+        max_segment_s?: number | null;
+        segments?: SegmentationSpan[] | null;
+      }
+    | null;
+};
+
 export type IngestBase = {
   /** customer-provided unique id for correlating this asset */
   asset_id: string;
@@ -77,6 +96,8 @@ export type IngestBase = {
    * requires `prefix` to be set.
    */
   transcript_only?: boolean;
+  /** overrides the index's default segmentation for this asset */
+  segmentation?: Segmentation;
 };
 
 export type IngestRequest = IngestBase &
@@ -179,6 +200,8 @@ export type SearchRequest = {
   feedback?: SearchFeedback;
   /** "high" adds an opt-in rerank pass after retrieval. default "fast". */
   accuracy?: SearchAccuracy;
+  /** refine visual hit bounds for a text-only search that returns JSON */
+  refine?: boolean;
   /** when true, the response carries a cited `grounded_answer`. */
   answer?: boolean;
   /**
@@ -296,6 +319,8 @@ export type SearchResult = {
   start_ms: number;
   end_ms: number;
   match_type: SearchMatchType;
+  /** set when refinement changed the hit bounds */
+  refined?: boolean;
   text?: string;
   thumbnail_url?: string;
   playback_url?: string;

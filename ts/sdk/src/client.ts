@@ -413,6 +413,9 @@ export class IceLabMedia {
       if (req.metadata !== undefined) {
         form.append("metadata", JSON.stringify(req.metadata));
       }
+      if (req.segmentation !== undefined) {
+        form.append("segmentation", JSON.stringify(req.segmentation));
+      }
       if (req.recorded_at !== undefined) {
         form.append("recorded_at", req.recorded_at);
       }
@@ -503,6 +506,7 @@ export class IceLabMedia {
         reuse_existing: true,
         recorded_at: req.recorded_at,
         file_last_modified_ms: req.file_last_modified_ms,
+        segmentation: req.segmentation,
       },
       undefined,
       { "Idempotency-Key": startKey },

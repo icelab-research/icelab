@@ -48,6 +48,8 @@ export type {
   SearchResponse,
   SearchResult,
   SearchStreamEvent,
+  Segmentation,
+  SegmentationSpan,
   SourceType,
   Task,
   TaskStatus,
