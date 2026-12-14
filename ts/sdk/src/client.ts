@@ -209,7 +209,34 @@ async function* parseServerSentEvents(
   }
 }
 
+/**
+ * settles with `promise`, or rejects with the signal's reason as soon as it
+ * aborts, so a read stuck on a silent connection can still be interrupted.
+ */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  // whoever loses the race may still reject later; never leave that unhandled.
+  promise.catch(() => {});
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (err: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
 const DEFAULT_BASE_URL = "https://api.icelab.sh";
+
+/** the server takes one wake a minute; sending more only burns the org's budget. */
+const WARM_COOLDOWN_MS = 60_000;
 
 // reads ICELAB_BASE_URL from the environment when available (node / edge runtimes).
 // falls back to the production URL so browser bundles work without any config.
@@ -249,6 +276,7 @@ export class IceLabMedia {
 
   private readonly started = performance.now();
   private readonly identity: string;
+  private lastWarmAt = Number.NEGATIVE_INFINITY; // performance.now() clock
 
   constructor({ baseUrl, apiKey, user, timeoutMs = 30_000 }: IceLabMediaOptions) {
     // strip trailing slash so every path concat is predictable
@@ -319,10 +347,17 @@ export class IceLabMedia {
     body?: unknown,
     initBody?: BodyInit,
     headers: Record<string, string> = {},
+    abort?: AbortSignal,
   ): Promise<Response> {
     const url = `${this.baseUrl}${path}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    // an outside signal keeps cancelling the body after the headers arrive,
+    // which the header timer above does not.
+    if (abort) {
+      if (abort.aborted) controller.abort(abort.reason);
+      else abort.addEventListener("abort", () => controller.abort(abort.reason), { once: true });
+    }
     const now = new Date();
     const context = new URLSearchParams(this.identity.length <= 2048 ? this.identity : "");
     context.set("sent_ms", String(now.getTime()));
@@ -353,6 +388,7 @@ export class IceLabMedia {
     try {
       return await fetch(url, init);
     } catch (err) {
+      if (abort?.aborted) throw abort.reason;
       if (err instanceof Error && err.name === "AbortError") {
         throw new IceLabMediaRequestTimeoutError(this.timeoutMs);
       }
@@ -769,6 +805,48 @@ export class IceLabMedia {
     }
     if (res.body === null) return;
     yield* parseServerSentEvents(res.body);
+  }
+
+
+  /**
+   * ask the server to wake the gpu search model before an exact search, e.g. when a
+   * search box opens. it answers at once and never charges; the server keeps
+   * wakes scarce, and this client sends at most one a minute. resolves
+   * `false` when nothing was started or the call failed; it never throws.
+   */
+  async warm(): Promise<boolean> {
+    const now = performance.now();
+    if (now - this.lastWarmAt < WARM_COOLDOWN_MS) return false;
+    this.lastWarmAt = now;
+    // one deadline for the whole call, body included: a stalled reply never
+    // leaves the caller waiting.
+    const controller = new AbortController();
+    const timer = setTimeout(
+      () => controller.abort(new IceLabMediaRequestTimeoutError(this.timeoutMs)),
+      this.timeoutMs,
+    );
+    try {
+      const res = await this.send(
+        "POST",
+        "/api/v1/search/warm",
+        undefined,
+        undefined,
+        {},
+        controller.signal,
+      );
+      if (!res.ok) {
+        void res.body?.cancel().catch(() => {});
+        return false;
+      }
+      const body = (await untilAborted(res.json(), controller.signal)) as {
+        warming?: unknown;
+      } | null;
+      return body?.warming === true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**

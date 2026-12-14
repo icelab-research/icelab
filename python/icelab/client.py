@@ -13,6 +13,8 @@ import httpx
 
 from ._wire import (
     ALERT_EVENT_MAX_PAGES,
+    SEARCH_WARM_PATH,
+    WARM_COOLDOWN_S,
     client_label,
     request_context,
     MonitorEventPager,
@@ -68,6 +70,8 @@ class IceLabMedia:
         self._user = dict(user or {})
         self._base_url = base_url.rstrip("/")
         self._timeout_ms = timeout_ms
+        self._last_warm = float("-inf")
+        self._warm_lock = threading.Lock()
         self._client = httpx.Client(
             base_url=self._base_url,
             headers={"Authorization": f"Bearer {api_key}", "X-IceLab-Client": client_label()},
@@ -144,6 +148,25 @@ class IceLabMedia:
         """run semantic search across indexed media."""
         body = self._request("POST", "/api/v1/search", json=compact_dict(request))
         return SearchResponse.from_dict(body)
+
+    def warm(self) -> bool:
+        """wake the gpu search model before an exact search, e.g. when a search box opens.
+
+        answers at once and never charges. sends at most one wake a minute and
+        returns false instead of raising when nothing was started.
+        """
+        # check and claim the slot together, so two threads can't both send;
+        # the lock is released before any network i/o.
+        with self._warm_lock:
+            now = time.monotonic()
+            if now - self._last_warm < WARM_COOLDOWN_S:
+                return False
+            self._last_warm = now
+        try:
+            body = self._request("POST", SEARCH_WARM_PATH)
+        except Exception:
+            return False
+        return isinstance(body, dict) and body.get("warming") is True
 
     def list_prefixes(self) -> PrefixListResponse:
         """list native transcript prefixes visible to this api key."""

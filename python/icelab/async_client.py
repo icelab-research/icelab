@@ -13,6 +13,8 @@ import httpx
 
 from ._wire import (
     ALERT_EVENT_MAX_PAGES,
+    SEARCH_WARM_PATH,
+    WARM_COOLDOWN_S,
     client_label,
     request_context,
     MonitorEventPager,
@@ -68,6 +70,7 @@ class AsyncIceLabMedia:
         self._user = dict(user or {})
         self._base_url = base_url.rstrip("/")
         self._timeout_ms = timeout_ms
+        self._last_warm = float("-inf")
         self._client = httpx.AsyncClient(
             base_url=self._base_url,
             headers={"Authorization": f"Bearer {api_key}", "X-IceLab-Client": client_label()},
@@ -148,6 +151,22 @@ class AsyncIceLabMedia:
         """run semantic search across indexed media."""
         body = await self._request("POST", "/api/v1/search", json=compact_dict(request))
         return SearchResponse.from_dict(body)
+
+    async def warm(self) -> bool:
+        """wake the gpu search model before an exact search, e.g. when a search box opens.
+
+        answers at once and never charges. sends at most one wake a minute and
+        returns false instead of raising when nothing was started.
+        """
+        now = time.monotonic()
+        if now - self._last_warm < WARM_COOLDOWN_S:
+            return False
+        self._last_warm = now
+        try:
+            body = await self._request("POST", SEARCH_WARM_PATH)
+        except Exception:
+            return False
+        return isinstance(body, dict) and body.get("warming") is True
 
     async def list_prefixes(self) -> PrefixListResponse:
         """list native transcript prefixes visible to this api key."""

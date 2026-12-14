@@ -22,6 +22,9 @@ from .models import (
 
 ALERT_EVENT_PAGE_LIMIT = 100
 ALERT_EVENT_MAX_PAGES = 1000
+SEARCH_WARM_PATH = "/api/v1/search/warm"
+# the server takes one wake a minute; sending more only burns the org's budget.
+WARM_COOLDOWN_S = 60.0
 
 
 def path_segment(value: str) -> str:
