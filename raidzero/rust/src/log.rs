@@ -41,10 +41,23 @@ struct Event {
     fields: Mutex<Map<String, Value>>,
 }
 
+fn request_severity(fields: &Map<String, Value>) -> (&'static str, Severity) {
+    let status = fields
+        .get("http")
+        .and_then(|v| v.get("status"))
+        .and_then(Value::as_u64);
+    match status {
+        Some(500..=599) => ("ERROR", Severity::Error),
+        Some(400..=499) => ("WARN", Severity::Warn),
+        _ => ("INFO", Severity::Info),
+    }
+}
+
 impl Drop for Event {
     fn drop(&mut self) {
         if let Ok(fields) = self.fields.get_mut() {
             if !fields.is_empty() {
+                let (sev_text, sev_num) = request_severity(fields);
                 // the trace reader caps ordinary log bodies at 16 KiB. retain valid JSON.
                 let mut body = Value::Object(std::mem::take(fields)).to_string();
                 if body.len() > 16_384 {
@@ -56,6 +69,8 @@ impl Drop for Event {
                     "raidzero.request",
                     body,
                     &self.request_id,
+                    sev_text,
+                    sev_num,
                 );
             }
         }
@@ -187,14 +202,16 @@ fn emit(
     event: &'static str,
     body: String,
     request_id: &str,
+    severity_text: &'static str,
+    severity_number: Severity,
 ) {
     let _guard = context.clone().attach();
     let mut record = logger.create_log_record();
     record.set_event_name(event);
     record.add_attribute("raidzero.event", event);
     record.add_attribute("request_id", request_id.to_owned());
-    record.set_severity_text("INFO");
-    record.set_severity_number(Severity::Info);
+    record.set_severity_text(severity_text);
+    record.set_severity_number(severity_number);
     record.set_body(body.into());
     logger.emit(record);
 }
@@ -258,7 +275,20 @@ impl RequestLogger {
         if let Some(logger) = &self.logger {
             if prepared && safe_template(sql) {
                 let context = parent.with_span(span);
-                emit(logger, &context, "db.query", sql.to_owned(), &id);
+                let (sev_text, sev_num) = if failed {
+                    ("ERROR", Severity::Error)
+                } else {
+                    ("INFO", Severity::Info)
+                };
+                emit(
+                    logger,
+                    &context,
+                    "db.query",
+                    sql.to_owned(),
+                    &id,
+                    sev_text,
+                    sev_num,
+                );
                 context.span().end_with_timestamp(end);
                 return;
             }
@@ -443,5 +473,38 @@ pub fn client_context(header: &http::HeaderValue) {
                 })
                 .collect()
         });
+    }
+}
+
+#[cfg(test)]
+mod severity_tests {
+    use super::*;
+
+    fn fields_with_status(status: Option<u64>) -> Map<String, Value> {
+        let mut fields = Map::new();
+        if let Some(code) = status {
+            fields.insert("http".into(), serde_json::json!({ "status": code }));
+        }
+        fields
+    }
+
+    #[test]
+    fn request_severity_follows_http_status() {
+        assert_eq!(
+            request_severity(&fields_with_status(Some(503))),
+            ("ERROR", Severity::Error)
+        );
+        assert_eq!(
+            request_severity(&fields_with_status(Some(429))),
+            ("WARN", Severity::Warn)
+        );
+        assert_eq!(
+            request_severity(&fields_with_status(Some(200))),
+            ("INFO", Severity::Info)
+        );
+        assert_eq!(
+            request_severity(&fields_with_status(None)),
+            ("INFO", Severity::Info)
+        );
     }
 }

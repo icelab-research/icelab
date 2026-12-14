@@ -54,7 +54,7 @@
          },
          {
             "group": "Platform",
-            "pages": ["api-tokens", "data-privacy"]
+            "pages": ["api-tokens", "data-privacy", "log-search"]
          },
          {
             "group": "SDKs",
