@@ -4,12 +4,20 @@ full ingest → poll → search flow shown twice:
   run_async_demo  — uses AsyncIceLabMedia (awaitable)
 """
 
-import asyncio
+import hashlib
 import time
 
-from icelab import IceLabMedia, AsyncIceLabMedia
+from icelab import AsyncIceLabMedia, IceLabMedia, PollTaskOptions, UrlIngestRequest
 
 from .config import config
+
+POLL_OPTIONS: PollTaskOptions = {"interval_ms": 1500, "timeout_ms": 300_000}
+
+
+def url_request(url: str) -> UrlIngestRequest:
+    # Reuse the same asset on retries and across both demo clients.
+    digest = hashlib.sha256(url.encode()).hexdigest()[:16]
+    return {"source": "url", "url": url, "asset_id": f"python-example-{digest}"}
 
 
 def _ms_to_time(ms: int) -> str:
@@ -39,22 +47,21 @@ def run_sync_demo(url: str, query: str) -> None:
     client = IceLabMedia(api_key=config.api_key, base_url=config.base_url)
 
     print(f"  ingesting {url}")
-    resp = client.ingest(source="url", url=url)
+    resp = client.ingest(url_request(url))
     print(f"  ✓ asset_id={resp.asset_id}  task_id={resp.task_id}")
 
     print("  ⏳ polling ", end="", flush=True)
     t0 = time.time()
-    task = client.poll_task(resp.task_id, interval_s=1.5, timeout_s=300.0)
+    task = client.poll_task(resp.task_id, POLL_OPTIONS)
     elapsed = time.time() - t0
 
     if task.status == "failed":
-        print(f"\n  ✗ failed: {task.error}")
-        return
+        raise RuntimeError(f"indexing failed: {task.error}")
 
     print(f"\r  ✓ ready  ({elapsed:.1f}s)")
 
     print(f"  🔍 searching: \"{query}\"")
-    results = client.search(query=query)
+    results = client.search({"query": query, "asset_ids": [resp.asset_id]})
     if not results.results:
         print("  (no results)")
     for i, r in enumerate(results.results, 1):
@@ -66,7 +73,7 @@ async def run_async_demo(url: str, query: str) -> None:
     """
     Run an asynchronous end-to-end demo that ingests a media URL, waits for processing to complete, and searches the resulting asset.
     
-    Performs an ingest of the given URL, polls the ingestion task until it succeeds or fails, prints asset and task identifiers and progress, and then executes a search for the provided query printing scored matches with human-readable start/end timestamps. If the task fails, the function prints the error and returns early.
+    Performs an ingest of the given URL, polls the ingestion task until it succeeds or fails, prints asset and task identifiers and progress, and then executes a search for the provided query printing scored matches with human-readable start/end timestamps. A failed task raises RuntimeError before search.
     
     Parameters:
         url (str): Source URL of the media to ingest.
@@ -74,22 +81,21 @@ async def run_async_demo(url: str, query: str) -> None:
     """
     async with AsyncIceLabMedia(api_key=config.api_key, base_url=config.base_url) as client:
         print(f"  ingesting {url}")
-        resp = await client.ingest(source="url", url=url)
+        resp = await client.ingest(url_request(url))
         print(f"  ✓ asset_id={resp.asset_id}  task_id={resp.task_id}")
 
         print("  ⏳ polling ", end="", flush=True)
         t0 = time.time()
-        task = await client.poll_task(resp.task_id, interval_s=1.5, timeout_s=300.0)
+        task = await client.poll_task(resp.task_id, POLL_OPTIONS)
         elapsed = time.time() - t0
 
         if task.status == "failed":
-            print(f"\n  ✗ failed: {task.error}")
-            return
+            raise RuntimeError(f"indexing failed: {task.error}")
 
         print(f"\r  ✓ ready  ({elapsed:.1f}s)")
 
         print(f"  🔍 searching: \"{query}\"")
-        results = await client.search(query=query)
+        results = await client.search({"query": query, "asset_ids": [resp.asset_id]})
         if not results.results:
             print("  (no results)")
         for i, r in enumerate(results.results, 1):

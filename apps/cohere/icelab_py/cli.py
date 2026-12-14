@@ -4,10 +4,9 @@ import argparse
 import asyncio
 import sys
 import time
+from uuid import uuid4
 
-from icelab import IceLabMedia, AsyncIceLabMedia
-
-from .config import config
+from icelab import IceLabMedia, SearchRequest, UrlIngestRequest
 
 
 def _client() -> IceLabMedia:
@@ -17,6 +16,8 @@ def _client() -> IceLabMedia:
     Returns:
         IceLabMedia: Client instance initialized with config.api_key and config.base_url.
     """
+    from .config import config
+
     return IceLabMedia(api_key=config.api_key, base_url=config.base_url)
 
 
@@ -64,26 +65,29 @@ def cmd_ingest(args: argparse.Namespace) -> None:
             title (str): Optional title to attach to the asset.
             type (str): Optional media type (e.g., "audio" or "video").
     """
+    from .demo import POLL_OPTIONS
+
     client = _client()
     print(f"ingesting {args.url} …")
 
-    resp = client.ingest(
-        source="url",
-        url=args.url,
-        media_type=args.type or None,
-        metadata={"title": args.title} if args.title else None,
-    )
+    # Existing asset IDs reuse the first ingest, including its metadata.
+    request: UrlIngestRequest = {"source": "url", "url": args.url, "asset_id": uuid4().hex}
+    if args.type:
+        request["media_kind"] = args.type
+    if args.title:
+        request["metadata"] = {"title": args.title}
+    resp = client.ingest(request)
     print(f"✓ submitted  asset_id={resp.asset_id}  task_id={resp.task_id}")
 
     print("⏳ polling", end="", flush=True)
     t0 = time.time()
-    task = client.poll_task(resp.task_id, interval_s=1.5, timeout_s=300.0)
+    task = client.poll_task(resp.task_id, POLL_OPTIONS)
     elapsed = time.time() - t0
-    print(f"\r✓ ready  asset_id={resp.asset_id}  ({elapsed:.1f}s)")
 
     if task.status == "failed":
         print(f"✗ indexing failed: {task.error}", file=sys.stderr)
         sys.exit(1)
+    print(f"\r✓ ready  asset_id={resp.asset_id}  ({elapsed:.1f}s)")
 
 
 def cmd_search(args: argparse.Namespace) -> None:
@@ -97,14 +101,12 @@ def cmd_search(args: argparse.Namespace) -> None:
             - asset_id: optional asset identifier to restrict the search to a single asset.
     """
     client = _client()
-    types = args.types.split(",") if args.types else None
-    asset_ids = [args.asset_id] if args.asset_id else None
-
-    resp = client.search(
-        query=args.query,
-        types=types,
-        asset_ids=asset_ids,
-    )
+    request: SearchRequest = {"query": args.query}
+    if args.types:
+        request["types"] = args.types.split(",")
+    if args.asset_id:
+        request["asset_ids"] = [args.asset_id]
+    resp = client.search(request)
     print(f"🔍 results for \"{args.query}\" ({resp.page_info.total} total):")
     _print_results(resp.results)
 
@@ -117,11 +119,11 @@ def cmd_list(args: argparse.Namespace) -> None:
         args (argparse.Namespace): CLI arguments with `page` (int) for the page number and `limit` (int) for items per page.
     """
     client = _client()
-    resp = client.list_assets(page=args.page, limit=args.limit)
+    resp = client.list_assets({"page": args.page, "limit": args.limit})
     print(f"assets ({resp.page_info.total} total):")
     for asset in resp.items:
         dur = f"  {_ms_to_time(asset.duration_ms)}" if asset.duration_ms else ""
-        title = (asset.metadata or {}).get("title", asset.id)
+        title = (asset.metadata or {}).get("title", asset.asset_id)
         print(f"  {asset.status:10}  {title}{dur}")
 
 
@@ -132,7 +134,7 @@ def cmd_demo(args: argparse.Namespace) -> None:
     Parameters:
         args (argparse.Namespace): Parsed CLI arguments. Must provide `url` (str) and `query` (str) attributes used by the demos.
     """
-    from .demo import run_sync_demo, run_async_demo
+    from .demo import run_async_demo, run_sync_demo
 
     print("=== sync demo ===")
     run_sync_demo(args.url, args.query)
@@ -145,7 +147,7 @@ def cmd_demo(args: argparse.Namespace) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     """
-    Builds and returns the command-line argument parser for the sf_demo CLI.
+    Builds and returns the command-line argument parser for the icelab_py CLI.
     
     The returned parser is configured with four required subcommands:
     - ingest: accepts a media URL and optional --title and --type (video|audio).
@@ -154,10 +156,10 @@ def build_parser() -> argparse.ArgumentParser:
     - demo: accepts a URL and a query to run the full sync and async demo.
     
     Returns:
-        argparse.ArgumentParser: Configured parser ready to parse CLI arguments for the sf_demo tool.
+        argparse.ArgumentParser: Configured parser ready to parse CLI arguments for the icelab_py tool.
     """
     p = argparse.ArgumentParser(
-        prog="sf_demo",
+        prog="icelab_py",
         description="Ice Lab media SDK demo CLI",
     )
     sub = p.add_subparsers(dest="command", required=True)
@@ -202,4 +204,7 @@ def main() -> None:
         "list": cmd_list,
         "demo": cmd_demo,
     }
-    handlers[args.command](args)
+    try:
+        handlers[args.command](args)
+    except RuntimeError as error:
+        sys.exit(str(error))
