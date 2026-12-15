@@ -4,14 +4,14 @@ Conan 2 recipe for icelab — header-only C++17 helper for the Ice Lab media API
 This is provided for convenience if you already use Conan. It is not published
 to any remote registry. Use it locally or via CMake FetchContent instead.
 
-Usage (local):
-    conan install . --output-folder=build --build=missing
-    cmake -B build -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake
-    cmake --build build
+Usage (local, CMake 3.23+ with a single-config generator):
+    conan install . --build=missing -s build_type=Release
+    cmake --preset conan-release
+    cmake --build --preset conan-release
 """
 
 from conan import ConanFile
-from conan.tools.cmake import CMake, CMakeToolchain, cmake_layout
+from conan.tools.cmake import cmake_layout
 from conan.tools.files import copy
 import os
 
