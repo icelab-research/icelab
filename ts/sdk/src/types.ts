@@ -167,6 +167,70 @@ export type ListAssetClassesResponse = {
   asset_classes: string[];
 };
 
+// ─── ask    ──────────────────────────────────────────────────────────────────
+
+export type AskRequest = {
+  /** question or description, at most 4096 bytes. */
+  question: string;
+  history?: { role: "user" | "assistant"; text: string }[];
+  asset_ids?: string[];
+  group_ids?: string[];
+  index?: string;
+  project_id?: string;
+  tags?: string[];
+  cameras?: string[];
+  source_types?: string[];
+  scope?: string;
+  /** time bounds require exactly one asset ID. */
+  start_ms?: number;
+  end_ms?: number;
+  answer?: "auto" | "always" | "never";
+  limit?: number;
+  stream?: boolean;
+};
+
+export type AskMoment = {
+  id: string;
+  /** the number the answer cites as `[n]`. */
+  n: number;
+  asset_id?: string;
+  document_id?: string;
+  index?: string;
+  project_id?: string;
+  title?: string;
+  group_id?: string;
+  camera_id?: string;
+  start_ms: number;
+  end_ms: number;
+  thumbnail_url?: string;
+  playback_url?: string;
+  quote?: { speaker?: string; text: string };
+  evidence?: string[];
+};
+
+export type AskCoverage = {
+  mode: "whole_video" | "retrieved_moments";
+  exhaustive: boolean;
+  transcript_cut: boolean;
+};
+
+export type AskResponse = {
+  intent: "find" | "answer";
+  answer: {
+    status: "ok" | "off" | "failed";
+    /** left out when `status` is `off` or `failed`. */
+    text?: string;
+    citations: string[];
+  } | null;
+  moments: AskMoment[];
+  coverage: AskCoverage;
+};
+
+export type AskStreamEvent =
+  | { event: "moments"; data: { moments: AskMoment[] } }
+  | { event: "text"; data: { text: string } }
+  | { event: "done"; data: AskResponse };
+
 // ─── search ──────────────────────────────────────────────────────────────────
 
 export type SearchRequest = {

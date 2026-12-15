@@ -14,6 +14,8 @@ import httpx
 
 from .errors import IceLabMediaAlertCallbackError, IceLabMediaError
 from .models import (
+    AskResponse,
+    AskStreamEvent,
     CreateMonitorRequest,
     ListMonitorEventsParams,
     MonitorEvent,
@@ -22,6 +24,7 @@ from .models import (
 
 ALERT_EVENT_PAGE_LIMIT = 100
 ALERT_EVENT_MAX_PAGES = 1000
+ASK_PATH = "/api/v1/ask"
 SEARCH_WARM_PATH = "/api/v1/search/warm"
 # the server takes one wake a minute; sending more only burns the org's budget.
 WARM_COOLDOWN_S = 60.0
@@ -107,6 +110,48 @@ def decode_response(response: httpx.Response) -> Any:
         )
 
     return body
+
+
+def check_event_stream(response: httpx.Response) -> None:
+    media_type = response.headers.get("content-type", "").split(";", 1)[0].strip()
+    if media_type.lower() != "text/event-stream":
+        raise IceLabMediaError(
+            "invalid_stream_response",
+            f"expected text/event-stream from {ASK_PATH}",
+            response.status_code,
+        )
+
+
+def incomplete_ask_stream() -> IceLabMediaError:
+    return IceLabMediaError(
+        "incomplete_stream", "the ask stream ended before its final response", 200
+    )
+
+
+class AskEventParser:
+    def __init__(self) -> None:
+        self._event = ""
+        self._data: List[str] = []
+
+    def feed(self, line: str) -> Optional[AskStreamEvent]:
+        if line:
+            field, _, value = line.partition(":")
+            if field == "event":
+                self._event = value.removeprefix(" ")
+            elif field == "data":
+                self._data.append(value.removeprefix(" "))
+            return None
+
+        event, parts = self._event, self._data
+        self._event, self._data = "", []
+        if not parts or event not in ("moments", "text", "done"):
+            return None
+        data = json.loads("\n".join(parts))
+        if event == "moments":
+            return {"event": "moments", "data": data}
+        if event == "text":
+            return {"event": "text", "data": data}
+        return {"event": "done", "data": AskResponse.from_dict(data)}
 
 
 def build_alert_monitor_request(

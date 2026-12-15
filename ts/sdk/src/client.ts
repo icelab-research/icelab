@@ -7,6 +7,9 @@ import type {
   AlertHandle,
   AlertOptions,
   ApiErrorBody,
+  AskRequest,
+  AskResponse,
+  AskStreamEvent,
   Asset,
   AssetListResponse,
   CreateMonitorRequest,
@@ -80,6 +83,8 @@ const SESSION_UPLOAD_CONCURRENCY = 4;
 const MULTIPART_FALLBACK_THRESHOLD = 5 * 1024 * 1024;
 
 type SessionPartUrl = { part_number: number; url: string };
+const ASK_PATH = "/api/v1/ask";
+
 type ExistingAssetResp = { document_id: string; job_id: string; status: TaskStatus };
 type CreateSessionResp = {
   session_id: string;
@@ -777,9 +782,42 @@ export class IceLabMedia {
         'searchStream() does not emit export_jsonl; use search() for export_format: "lerobot_jsonl"',
       );
     }
+    yield* this.postEvents("/api/v1/search", req);
+  }
+
+  /** ask for matching moments, a cited answer when requested, and coverage. */
+  async ask(req: AskRequest): Promise<AskResponse> {
+    if (req.stream === true) {
+      throw new TypeError("ask() returns JSON; use askStream() for stream: true");
+    }
+    return this.request<AskResponse>("POST", ASK_PATH, req);
+  }
+
+  /**
+   * yield matching moments, draft answer text, and the final response. the
+   * checked answer is in `done`; a stream that ends without it throws.
+   */
+  async *askStream(req: Omit<AskRequest, "stream">): AsyncGenerator<AskStreamEvent> {
+    for await (const message of this.postEvents(ASK_PATH, req)) {
+      if (message.event === "moments" || message.event === "text" || message.event === "done") {
+        yield message as AskStreamEvent;
+      }
+      if (message.event === "done") return;
+    }
+    throw new IceLabMediaError(
+      "incomplete_stream",
+      "the ask stream ended before its final response",
+      200,
+    );
+  }
+
+  private async *postEvents(
+    path: string,
+    req: object,
+  ): AsyncGenerator<SearchStreamEvent> {
     const res = await this.send(
       "POST",
-      "/api/v1/search",
+      path,
       { ...req, stream: true },
       undefined,
       { Accept: "text/event-stream" },
@@ -799,7 +837,7 @@ export class IceLabMedia {
       await res.body?.cancel();
       throw new IceLabMediaError(
         "invalid_stream_response",
-        `expected a text/event-stream response from /api/v1/search, got ${contentType ?? "no content-type"}`,
+        `expected a text/event-stream response from ${path}, got ${contentType ?? "no content-type"}`,
         res.status,
       );
     }

@@ -7,12 +7,15 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any, Callable, Optional
+from typing import Any, AsyncIterator, Callable, Optional
 
 import httpx
 
 from ._wire import (
     ALERT_EVENT_MAX_PAGES,
+    ASK_PATH,
+    AskEventParser,
+    check_event_stream,
     SEARCH_WARM_PATH,
     WARM_COOLDOWN_S,
     client_label,
@@ -22,6 +25,7 @@ from ._wire import (
     build_file_ingest_payload,
     compact_dict,
     decode_response,
+    incomplete_ask_stream,
     is_retryable_alert_error,
     normalize_ingest_request,
     path_segment,
@@ -33,6 +37,9 @@ from .errors import (
 )
 from .models import (
     AsyncAlertHandle,
+    AskRequest,
+    AskResponse,
+    AskStreamEvent,
     Asset,
     AssetListResponse,
     CreateMonitorRequest,
@@ -151,6 +158,41 @@ class AsyncIceLabMedia:
         """run semantic search across indexed media."""
         body = await self._request("POST", "/api/v1/search", json=compact_dict(request))
         return SearchResponse.from_dict(body)
+
+    async def ask(self, request: AskRequest) -> AskResponse:
+        """ask for matching moments, a cited answer when requested, and coverage."""
+        if request.get("stream") is True:
+            raise ValueError("ask() returns JSON; use ask_stream() for stream=True")
+        body = await self._request("POST", ASK_PATH, json=compact_dict(request))
+        return AskResponse.from_dict(body)
+
+    async def ask_stream(self, request: AskRequest) -> AsyncIterator[AskStreamEvent]:
+        """yield matching moments, draft answer text, and the final response.
+
+        the checked answer is in `done`; a stream that ends without it raises.
+        """
+        headers = {
+            "Accept": "text/event-stream",
+            "X-IceLab-Context": request_context(self._started, self._user),
+        }
+        parser = AskEventParser()
+        try:
+            async with self._client.stream(
+                "POST", ASK_PATH, headers=headers, json={**compact_dict(request), "stream": True}
+            ) as response:
+                if not response.is_success:
+                    await response.aread()
+                    decode_response(response)
+                check_event_stream(response)
+                async for line in response.aiter_lines():
+                    event = parser.feed(line)
+                    if event is not None:
+                        yield event
+                        if event["event"] == "done":
+                            return
+                raise incomplete_ask_stream()
+        except httpx.TimeoutException as exc:
+            raise IceLabMediaRequestTimeoutError(self._timeout_ms) from exc
 
     async def warm(self) -> bool:
         """wake the gpu search model before an exact search, e.g. when a search box opens.

@@ -112,6 +112,120 @@ class ListAssetsParams(TypedDict, total=False):
     limit: int
 
 
+class _AskHistoryTurn(TypedDict):
+    role: Literal["user", "assistant"]
+    text: str
+
+
+class _AskQuestion(TypedDict):
+    question: str
+
+
+class AskRequest(_AskQuestion, total=False):
+    history: List[_AskHistoryTurn]
+    asset_ids: List[str]
+    group_ids: List[str]
+    index: str
+    project_id: str
+    tags: List[str]
+    cameras: List[str]
+    source_types: List[str]
+    scope: str
+    start_ms: int
+    end_ms: int
+    answer: Literal["auto", "always", "never"]
+    limit: int
+    stream: bool
+
+
+class _AskMomentIdentity(TypedDict):
+    id: str
+    n: int
+    start_ms: int
+    end_ms: int
+
+
+class _AskQuoteText(TypedDict):
+    text: str
+
+
+class _AskQuote(_AskQuoteText, total=False):
+    speaker: str
+
+
+class AskMoment(_AskMomentIdentity, total=False):
+    asset_id: str
+    document_id: str
+    index: str
+    project_id: str
+    title: str
+    group_id: str
+    camera_id: str
+    thumbnail_url: str
+    playback_url: str
+    quote: _AskQuote
+    evidence: List[str]
+
+
+class AskCoverage(TypedDict):
+    mode: Literal["whole_video", "retrieved_moments"]
+    exhaustive: bool
+    transcript_cut: bool
+
+
+class _AskAnswerStatus(TypedDict):
+    status: Literal["ok", "off", "failed"]
+    citations: List[str]
+
+
+class _AskAnswer(_AskAnswerStatus, total=False):
+    # left out when status is "off" or "failed".
+    text: str
+
+
+@dataclass
+class AskResponse:
+    intent: Literal["find", "answer"]
+    answer: Optional[_AskAnswer]
+    moments: List[AskMoment]
+    coverage: AskCoverage
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "AskResponse":
+        return cls(
+            intent=d["intent"],
+            answer=d["answer"],
+            moments=d["moments"],
+            coverage=d["coverage"],
+        )
+
+
+class _AskMomentsData(TypedDict):
+    moments: List[AskMoment]
+
+
+class _AskTextData(TypedDict):
+    text: str
+
+
+class _AskMomentsEvent(TypedDict):
+    event: Literal["moments"]
+    data: _AskMomentsData
+
+
+class _AskTextEvent(TypedDict):
+    event: Literal["text"]
+    data: _AskTextData
+
+
+class _AskDoneEvent(TypedDict):
+    event: Literal["done"]
+    data: AskResponse
+
+
+AskStreamEvent = Union[_AskMomentsEvent, _AskTextEvent, _AskDoneEvent]
+
+
 class SearchRequest(TypedDict, total=False):
     run_ids: List[str]
     query: str
