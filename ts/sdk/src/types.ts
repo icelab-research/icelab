@@ -8,10 +8,17 @@
 export type MediaType = "video" | "audio";
 export type SourceType = "url" | "s3" | "file";
 export type AssetSourceType = SourceType | "upload" | "youtube" | "twitter";
+export type StorageMode = "managed" | "external_readonly";
+export type IngestLane = "fast" | "slow";
 export type TaskStatus = "pending" | "indexing" | "ready" | "failed";
 export type MediaSearchType = "video" | "audio" | "transcript";
 export type SearchMatchType =
   MediaSearchType | "visual" | "conversation" | "text_in_video";
+
+export type RequestOptions = {
+  /** stable key for safe HTTP retries on metered endpoints like search */
+  idempotencyKey?: string;
+};
 
 export type MediaMetadata = Record<string, string | number | boolean>;
 export type IngestFile = Blob | ArrayBuffer | Uint8Array;
@@ -49,6 +56,72 @@ export type PageInfo = {
   next_page_token?: string;
 };
 
+// ─── storage connections ─────────────────────────────────────────────────────
+
+/** read-only view of an org's connected external object-storage bucket */
+export type StorageConnection = {
+  id?: string;
+  name?: string;
+  auth_method?: string;
+  provider: string;
+  bucket: string;
+  prefix?: string;
+  region?: string;
+  endpoint_url?: string;
+  storage_mode: StorageMode;
+  verified_at?: string;
+};
+
+export type StorageConnectionsResponse = {
+  connections: StorageConnection[];
+};
+
+// ─── projects & indexes ──────────────────────────────────────────────────────
+
+export type Project = {
+  /** pass this as `project_id` when you ingest and search */
+  id: string;
+  org_id: string;
+  name: string;
+  slug: string;
+  use_case: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CreateProjectRequest = {
+  name: string;
+  /** made from `name` when left out */
+  slug?: string;
+  use_case?: string;
+};
+
+export type MediaIndex = {
+  id: string;
+  /** pass this as `index` when you ingest and search */
+  name: string;
+  model: string;
+  segmentation: Record<string, unknown> | null;
+  videos: number;
+  /** videos per model version that indexed them */
+  videos_by_model: Record<string, number>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CreateIndexRequest = {
+  name: string;
+  /** defaults to the current model */
+  model?: string;
+  segmentation?: Record<string, unknown>;
+};
+
+export type IndexListResponse = {
+  indexes: MediaIndex[];
+  current_model: string;
+  models_available: string[];
+};
+
 // ─── ingest ──────────────────────────────────────────────────────────────────
 
 export type SegmentationSpan = {
@@ -73,6 +146,8 @@ export type Segmentation = {
 export type IngestBase = {
   /** customer-provided unique id for correlating this asset */
   asset_id: string;
+  /** target index name (preferred alias for `asset_class`). */
+  index?: string;
   /** logical group for this asset. search can be scoped to it. */
   asset_class?: string;
   media_kind?: MediaType;
@@ -80,6 +155,18 @@ export type IngestBase = {
   media_type?: MediaType;
   project_id?: string;
   metadata?: MediaMetadata;
+  /** optional classification tags (up to 32 short labels) */
+  tags?: string[];
+  /** defaults to "fast". the API currently rejects "slow" with slow_lane_unavailable. */
+  lane?: IngestLane;
+  /** synchronized multi-camera capture group id */
+  group_id?: string;
+  /** camera angle identifier within `group_id` */
+  camera_id?: string;
+  /** offset aligning local camera timestamps to canonical group time */
+  clock_offset_ms?: number;
+  /** domain provenance (`general`, `robot_teleop`, `human_ego`, `autonomous_rollout`, `simulation`) */
+  source_type?: string;
   /** real-world asset timestamp. include an offset when known, e.g. 2026-06-05T14:30:00-07:00. */
   recorded_at?: string;
   /** weak client file modified time in unix milliseconds. */
@@ -109,11 +196,15 @@ export type IngestRequest = IngestBase &
     | {
         source: "s3";
         bucket_key: string;
+        /** `"managed"` (default) or `"external_readonly"` for zero-copy connected bucket ingest */
+        storage_mode?: StorageMode;
       }
     | {
         source: "s3";
         /** deprecated alias for `bucket_key` */
         s3_key: string;
+        /** `"managed"` (default) or `"external_readonly"` for zero-copy connected bucket ingest */
+        storage_mode?: StorageMode;
       }
     | {
         source: "file";
@@ -127,6 +218,8 @@ export type IngestResponse = {
   asset_id: string;
   task_id: string;
   status: TaskStatus;
+  document_id?: string;
+  job_id?: string;
 };
 
 // ─── tasks ───────────────────────────────────────────────────────────────────
@@ -148,6 +241,10 @@ export type ListAssetsParams = {
   page?: number;
   /** max 50 */
   limit?: number;
+  project_id?: string;
+  /** index name (alias for `asset_class`) */
+  index?: string;
+  asset_class?: string;
 };
 
 export type AssetListResponse = {
@@ -240,14 +337,20 @@ export type SearchRequest = {
   types?: MediaSearchType[];
   asset_ids?: string[];
   project_id?: string;
+  /** target index name (preferred alias for `asset_class`). */
+  index?: string;
   asset_class?: string;
-  /** set this to "all" to intentionally search every asset. */
-  scope?: "all";
+  /** set to `"all"` to search every asset, or `"demo"` for free curated demo footage. */
+  scope?: "all" | "demo";
   /** minimum match score from 0.0 to 1.0. higher values return fewer, more confident results. default 0.5. */
   threshold?: number;
   page?: number;
+  /** pagination cursor from `page_info.next_page_token` */
+  page_token?: string;
   /** max 50 */
   limit?: number;
+  /** optional asset tag filter */
+  tags?: string[];
   /**
    * when set, searches the transcript index for this prefix instead of the
    * video index. results include a `text` field with the matched transcript
@@ -450,6 +553,53 @@ export type PollTaskOptions = {
   timeoutMs?: number;
 };
 
+// ─── clips ───────────────────────────────────────────────────────────────────
+
+export type ClipLayout = "single" | "bundle" | "grid";
+
+export type CreateClipRequest = {
+  /** target visual asset id; optional when `group_id` is supplied */
+  asset_id?: string;
+  /** synchronized multi-camera capture group id */
+  group_id?: string;
+  /** optional subset of `camera_id` values to include in a multi-camera cut */
+  cameras?: string[];
+  /** `"single"` (default), `"bundle"` (one MP4 per camera), or `"grid"` (composite) */
+  layout?: ClipLayout;
+  project_id?: string;
+  /** index name (alias for `asset_class`) */
+  index?: string;
+  asset_class?: string;
+  /** clip start offset in milliseconds */
+  start_ms: number;
+  /** clip end offset in milliseconds (max 5 minutes / 300 000 ms) */
+  end_ms: number;
+};
+
+export type SyncedClipItem = {
+  asset_id: string;
+  document_id: string;
+  camera_id?: string;
+  clip_url: string;
+  start_ms: number;
+  end_ms: number;
+  size_bytes: number;
+};
+
+export type ClipResponse = {
+  /** signed MP4 URL valid until expires_at (never send Authorization headers to it) */
+  clip_url: string;
+  expires_at: string;
+  start_ms: number;
+  end_ms: number;
+  asset_id: string;
+  content_type: string;
+  size_bytes: number;
+  group_id?: string;
+  layout?: ClipLayout;
+  clips?: SyncedClipItem[];
+};
+
 // ─── monitors ───────────────────────────────────────────────────────────────
 
 export type Monitor = {
@@ -473,6 +623,8 @@ export type CreateMonitorRequest = {
   text: string;
   slug?: string;
   project_id?: string;
+  /** target index name (preferred alias for `asset_class`) */
+  index?: string;
   asset_class?: string;
   /** minimum match score 0.0–1.0; default 0.7 server-side */
   threshold?: number;
@@ -482,18 +634,45 @@ export type UpdateMonitorRequest = {
   text?: string;
   threshold?: number;
   enabled?: boolean;
+  /** target index name (preferred alias for `asset_class`) */
+  index?: string;
   asset_class?: string;
+};
+
+export type MonitorTriageMoment = {
+  clip_id: string;
+  start_ms: number;
+  end_ms: number;
+  score: number;
+  thumbnail_url?: string | null;
+  inspect_path?: string;
+};
+
+export type MonitorMatchDetail = {
+  start_ms?: number;
+  end_ms?: number;
+  match_type?: SearchMatchType;
+  triage?: {
+    monitor_slug: string;
+    query: string;
+    asset_id: string | null;
+    document_id: string;
+    match_count: number;
+    top_score: number;
+    moments: MonitorTriageMoment[];
+  };
+  [key: string]: unknown;
 };
 
 export type MonitorEvent = {
   id: string;
   monitor_id: string;
   document_id: string;
-  asset_id?: string;
+  asset_id?: string | null;
   matched: boolean;
-  score?: number;
+  score?: number | null;
   webhook_sent: boolean;
-  match_detail?: Record<string, unknown>;
+  match_detail?: MonitorMatchDetail | null;
   created_at: string;
 };
 
@@ -529,8 +708,13 @@ export type AlertHandle = {
 /** all known API error codes */
 export type ApiErrorCode =
   | "bucket_not_connected"
+  | "storage_connection_mismatch"
+  | "invalid_bucket_key"
   | "s3_access_denied"
   | "s3_key_not_found"
+  | "clip_source_unavailable"
+  | "clip_export_disallowed"
+  | "duplicate_monitor"
   | "unsupported_format"
   | "file_too_large"
   | "provider_unavailable"

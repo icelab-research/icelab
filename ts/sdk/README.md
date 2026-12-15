@@ -23,6 +23,7 @@ bun install @ice-lab/media@latest
 - An Ice Lab API key.
 - The media API base URL.
 - A runtime with `fetch`, `FormData`, and `Blob` support.
+- On Cloudflare Workers, if the runtime rejects `redirect: "error"`, add `"fetch_redirect_error"` to your existing `compatibility_flags`. The SDK refuses redirects on authenticated requests.
 
 ## Client Setup
 
@@ -527,13 +528,22 @@ timeout before the task reaches `"ready"` or `"failed"`.
 ## API Surface
 
 ```ts
+client.listProjects(): Promise<Project[]>
+client.createProject(request): Promise<Project>
+client.listIndexes(): Promise<IndexListResponse>
+client.createIndex(request): Promise<MediaIndex>
+client.listStorageConnections(): Promise<StorageConnectionsResponse>
 client.ingest(request): Promise<IngestResponse>
 client.getTask(taskId): Promise<Task>
 client.pollTask(taskId, options?): Promise<Task>
 client.listAssets(params?): Promise<AssetListResponse>
 client.getAsset(assetId): Promise<Asset>
 client.deleteAsset(assetId): Promise<void>
-client.search(request): Promise<SearchResponse>
+client.search(request, options?): Promise<SearchResponse>
+client.searchStream(request, options?): AsyncGenerator<SearchStreamEvent>
+client.createClip(request): Promise<ClipResponse>
+client.ask(request): Promise<AskResponse>
+client.askStream(request): AsyncGenerator<AskStreamEvent>
 client.listPrefixes(): Promise<PrefixListResponse>
 client.createMonitor(request): Promise<Monitor>
 client.listMonitors(): Promise<MonitorListResponse>

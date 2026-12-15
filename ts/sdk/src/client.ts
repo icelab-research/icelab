@@ -12,7 +12,14 @@ import type {
   AskStreamEvent,
   Asset,
   AssetListResponse,
+  ClipResponse,
+  CreateClipRequest,
+  CreateIndexRequest,
   CreateMonitorRequest,
+  CreateProjectRequest,
+  IndexListResponse,
+  MediaIndex,
+  Project,
   IngestRequest,
   IngestResponse,
   ListAssetClassesParams,
@@ -25,9 +32,11 @@ import type {
   MonitorListResponse,
   PollTaskOptions,
   PrefixListResponse,
+  RequestOptions,
   SearchRequest,
   SearchResponse,
   SearchStreamEvent,
+  StorageConnectionsResponse,
   Task,
   TaskStatus,
   UpdateMonitorRequest,
@@ -131,6 +140,19 @@ async function mapConcurrent<T, R>(
   await Promise.allSettled(runners);
   if (hasError) throw firstError;
   return results;
+}
+
+// serde treats the two spellings as one field and rejects duplicate keys.
+function singleIndex<T extends { index?: string; asset_class?: string }>(req: T): T {
+  if (req.index === undefined || req.asset_class === undefined) return req;
+  if (req.index !== req.asset_class) {
+    throw new TypeError("index and asset_class must match when both are supplied");
+  }
+  return { ...req, asset_class: undefined };
+}
+
+function requestHeaders({ idempotencyKey }: RequestOptions): Record<string, string> {
+  return idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {};
 }
 
 /** turns an error response body into the SDK's public error type. */
@@ -406,6 +428,40 @@ export class IceLabMedia {
   // ─── public methods ────────────────────────────────────────────────────────
 
   /**
+   * list connected external object-storage buckets for the organization.
+   * never returns credentials; use this to verify `storage_mode: "external_readonly"`
+   * support before ingesting S3 keys.
+   *
+   * @example
+   * ```ts
+   * const { connections } = await client.listStorageConnections();
+   * ```
+   */
+  async listStorageConnections(): Promise<StorageConnectionsResponse> {
+    return this.request<StorageConnectionsResponse>(
+      "GET",
+      "/api/v1/storage/connections",
+    );
+  }
+
+  async listProjects(): Promise<Project[]> {
+    return this.request<Project[]>("GET", "/api/v1/projects");
+  }
+
+  async createProject(req: CreateProjectRequest): Promise<Project> {
+    return this.request<Project>("POST", "/api/v1/projects", req);
+  }
+
+  async listIndexes(): Promise<IndexListResponse> {
+    return this.request<IndexListResponse>("GET", "/api/v1/indexes");
+  }
+
+  /** throws `IceLabMediaError` with code `index_exists` when the name is taken. */
+  async createIndex(req: CreateIndexRequest): Promise<MediaIndex> {
+    return this.request<MediaIndex>("POST", "/api/v1/indexes", req);
+  }
+
+  /**
    * submit a media file for ingestion from a URL, S3 key, or file upload.
    * returns immediately with a task_id you can poll with `getTask` or `pollTask`.
    *
@@ -422,6 +478,7 @@ export class IceLabMedia {
    * ```
    */
   async ingest(req: IngestRequest): Promise<IngestResponse> {
+    req = singleIndex(req);
     if (req.source === "file") {
       // direct presigned upload via /api/v1/ingest/sessions streams straight to
       // object storage and preserves recorded_at + file_last_modified_ms. fall
@@ -440,8 +497,9 @@ export class IceLabMedia {
       form.append("source", req.source);
       form.append("asset_id", req.asset_id);
       form.append("file", file, req.filename);
-      if (req.asset_class !== undefined) {
-        form.append("asset_class", req.asset_class);
+      const assetClass = req.asset_class ?? req.index;
+      if (assetClass !== undefined) {
+        form.append("asset_class", assetClass);
       }
       if (req.project_id !== undefined) {
         form.append("project_id", req.project_id);
@@ -465,6 +523,10 @@ export class IceLabMedia {
       }
       if (req.types !== undefined)
         form.append("types", JSON.stringify(req.types));
+      if (req.tags !== undefined) form.append("tags", JSON.stringify(req.tags));
+      for (const field of ["lane", "group_id", "camera_id", "clock_offset_ms", "source_type"] as const) {
+        if (req[field] !== undefined) form.append(field, String(req[field]));
+      }
       if (req.prefix !== undefined) form.append("prefix", req.prefix);
       if (req.transcript_only !== undefined)
         form.append("transcript_only", String(req.transcript_only));
@@ -538,12 +600,18 @@ export class IceLabMedia {
       "/api/v1/ingest/sessions",
       {
         project_id: req.project_id,
-        asset_class: req.asset_class,
+        asset_class: req.asset_class ?? req.index,
         asset_id: req.asset_id,
         filename: req.filename,
         size_bytes: file.size,
         content_type: contentType,
         media_kind: mediaKind,
+        tags: req.tags,
+        lane: req.lane,
+        group_id: req.group_id,
+        camera_id: req.camera_id,
+        clock_offset_ms: req.clock_offset_ms,
+        source_type: req.source_type,
         reuse_existing: true,
         recorded_at: req.recorded_at,
         file_last_modified_ms: req.file_last_modified_ms,
@@ -667,7 +735,7 @@ export class IceLabMedia {
    * ```
    */
   async listAssets(params: ListAssetsParams = {}): Promise<AssetListResponse> {
-    const qs = toQueryString(params);
+    const qs = toQueryString(singleIndex(params));
     return this.request<AssetListResponse>("GET", `/api/v1/assets${qs}`);
   }
 
@@ -749,11 +817,20 @@ export class IceLabMedia {
    * });
    * ```
    */
-  async search(req: SearchRequest): Promise<SearchResponse> {
+  async search(
+    req: SearchRequest,
+    opts: RequestOptions = {},
+  ): Promise<SearchResponse> {
     if (req.stream === true) {
       throw new TypeError("search() returns JSON; use searchStream() for stream: true");
     }
-    return this.request<SearchResponse>("POST", "/api/v1/search", req);
+    return this.request<SearchResponse>(
+      "POST",
+      "/api/v1/search",
+      singleIndex(req),
+      undefined,
+      requestHeaders(opts),
+    );
   }
 
   /**
@@ -776,13 +853,14 @@ export class IceLabMedia {
     req: Omit<SearchRequest, "stream" | "export_format"> & {
       export_format?: "json";
     },
+    opts: RequestOptions = {},
   ): AsyncGenerator<SearchStreamEvent> {
     if ((req as SearchRequest).export_format === "lerobot_jsonl") {
       throw new TypeError(
         'searchStream() does not emit export_jsonl; use search() for export_format: "lerobot_jsonl"',
       );
     }
-    yield* this.postEvents("/api/v1/search", req);
+    yield* this.postEvents("/api/v1/search", singleIndex(req), opts);
   }
 
   /** ask for matching moments, a cited answer when requested, and coverage. */
@@ -814,13 +892,14 @@ export class IceLabMedia {
   private async *postEvents(
     path: string,
     req: object,
+    opts: RequestOptions = {},
   ): AsyncGenerator<SearchStreamEvent> {
     const res = await this.send(
       "POST",
       path,
       { ...req, stream: true },
       undefined,
-      { Accept: "text/event-stream" },
+      { Accept: "text/event-stream", ...requestHeaders(opts) },
     );
     if (!res.ok) {
       let json: unknown;
@@ -888,6 +967,26 @@ export class IceLabMedia {
   }
 
   /**
+   * cut a standalone H.264/AAC MP4 clip (or synchronized multi-camera `bundle`/`grid`)
+   * from an indexed asset. identical cuts can use a cached clip.
+   * for long exports, raise the client timeoutMs above the default 30 seconds.
+   *
+   * @example
+   * ```ts
+   * const clip = await client.createClip({
+   *   asset_id: "unboxing-take-01",
+   *   index: "ugc-q4",
+   *   start_ms: 4200,
+   *   end_ms: 19200,
+   * });
+   * console.log(clip.clip_url);
+   * ```
+   */
+  async createClip(req: CreateClipRequest): Promise<ClipResponse> {
+    return this.request<ClipResponse>("POST", "/api/v1/clips", singleIndex(req));
+  }
+
+  /**
    * polls `getTask` at a fixed interval until the task reaches
    * `"ready"` or `"failed"`, then returns the final Task object.
    *
@@ -926,7 +1025,7 @@ export class IceLabMedia {
   // ─── monitors ──────────────────────────────────────────────────────────────
 
   async createMonitor(req: CreateMonitorRequest): Promise<Monitor> {
-    return this.request<Monitor>("POST", "/api/v1/monitors", req);
+    return this.request<Monitor>("POST", "/api/v1/monitors", singleIndex(req));
   }
 
   async listMonitors(): Promise<MonitorListResponse> {
@@ -947,7 +1046,7 @@ export class IceLabMedia {
     return this.request<Monitor>(
       "PATCH",
       `/api/v1/monitors/${encodeURIComponent(monitorId)}`,
-      req,
+      singleIndex(req),
     );
   }
 
