@@ -233,6 +233,25 @@ function computeAnchoredLayout(pinClientX: number, pinClientY: number) {
   return { pinLeft, pinTop, cardLeft, cardTop };
 }
 
+function popoverStyle(dock: { x: number; y: number } | null, width: number) {
+  if (!dock) return undefined;
+  return {
+    left: Math.max(12, Math.min(dock.x, window.innerWidth - width - 12)),
+    translate: "none",
+    ...(dock.y > window.innerHeight / 2
+      ? { bottom: window.innerHeight - dock.y + 10 }
+      : { top: dock.y + 44, bottom: "auto" }),
+  };
+}
+
+function persistComments(storageKey: string, comments: CollabComment[]) {
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(comments));
+  } catch {
+    // keep in-memory updates working when browser storage is unavailable
+  }
+}
+
 export function CollabToolbar({
   room,
   wsUrl = "",
@@ -816,11 +835,7 @@ export function CollabToolbar({
         setComments((prev) => {
           if (prev.some((c) => c.id === incoming.id)) return prev;
           const next = [...prev, incoming];
-          try {
-            window.localStorage.setItem(storageKey, JSON.stringify(next));
-          } catch {
-            // ignore
-          }
+          persistComments(storageKey, next);
           return next;
         });
       } else if (
@@ -832,11 +847,7 @@ export function CollabToolbar({
         const nextBody = msg.body;
         setComments((prev) => {
           const next = prev.map((c) => (c.id === targetId ? { ...c, body: nextBody } : c));
-          try {
-            window.localStorage.setItem(storageKey, JSON.stringify(next));
-          } catch {
-            // ignore
-          }
+          persistComments(storageKey, next);
           return next;
         });
       } else if (
@@ -853,11 +864,7 @@ export function CollabToolbar({
               ? { ...c, anchor_id: nextAnchor, ...(nextExcerpt !== null ? { excerpt: nextExcerpt } : {}) }
               : c,
           );
-          try {
-            window.localStorage.setItem(storageKey, JSON.stringify(next));
-          } catch {
-            // ignore
-          }
+          persistComments(storageKey, next);
           return next;
         });
         setActiveTarget((prev) => {
@@ -888,11 +895,7 @@ export function CollabToolbar({
           const next = prev.map((c) =>
             c.anchor_id === targetAnchor ? { ...c, resolved: nextResolved } : c,
           );
-          try {
-            window.localStorage.setItem(storageKey, JSON.stringify(next));
-          } catch {
-            // ignore
-          }
+          persistComments(storageKey, next);
           return next;
         });
       }
@@ -1343,11 +1346,7 @@ export function CollabToolbar({
         c.anchor_id === activeTarget.anchorId && c.resolved ? { ...c, resolved: false } : c,
       );
       const next = [...reopened, newComment];
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      persistComments(storageKey, next);
       return next;
     });
     broadcastPacket({ type: "comment:created", comment: newComment, editToken: editTokenRef.current });
@@ -1380,11 +1379,7 @@ export function CollabToolbar({
     if (!trimmed) return;
     setComments((prev) => {
       const next = prev.map((c) => (c.id === commentId ? { ...c, body: trimmed } : c));
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      persistComments(storageKey, next);
       return next;
     });
     broadcastPacket({
@@ -1409,11 +1404,7 @@ export function CollabToolbar({
             }
           : c,
       );
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      persistComments(storageKey, next);
       return next;
     });
     broadcastPacket({
@@ -1529,11 +1520,7 @@ export function CollabToolbar({
       const next = prev.map((c) =>
         c.anchor_id === anchorId ? { ...c, resolved: nextResolved } : c,
       );
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
+      persistComments(storageKey, next);
       return next;
     });
     broadcastPacket({ type: "comment:resolve", anchorId, resolved: nextResolved });
@@ -1986,17 +1973,7 @@ export function CollabToolbar({
           role="dialog"
           aria-label="View options"
           className="ilc-popover-bottom ilc-view-menu"
-          style={
-            dockPos
-              ? {
-                  left: Math.max(12, Math.min(dockPos.x, window.innerWidth - 276)),
-                  ...(dockPos.y > window.innerHeight / 2
-                    ? { bottom: window.innerHeight - dockPos.y + 10, top: "auto" }
-                    : { top: dockPos.y + 44, bottom: "auto" }),
-                  transform: "none",
-                }
-              : undefined
-          }
+          style={popoverStyle(dockPos, 264)}
         >
           <button
             type="button"
@@ -2036,17 +2013,7 @@ export function CollabToolbar({
           role="dialog"
           aria-label="All comments on this page"
           className="ilc-popover-bottom ilc-drawer"
-          style={
-            dockPos
-              ? {
-                  left: Math.max(12, Math.min(dockPos.x, window.innerWidth - 368)),
-                  ...(dockPos.y > window.innerHeight / 2
-                    ? { bottom: window.innerHeight - dockPos.y + 10, top: "auto" }
-                    : { top: dockPos.y + 44, bottom: "auto" }),
-                  transform: "none",
-                }
-              : undefined
-          }
+          style={popoverStyle(dockPos, 390)}
         >
           <div className="ilc-card-header">
             <div className="ilc-drawer-tabs">

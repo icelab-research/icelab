@@ -666,7 +666,7 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
   position: fixed;
   bottom: 76px;
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
   z-index: 9998;
   background: #0a0a0a;
   color: #fafafa;
