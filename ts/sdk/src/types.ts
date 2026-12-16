@@ -23,6 +23,9 @@ export type RequestOptions = {
 export type MediaMetadata = Record<string, string | number | boolean>;
 export type IngestFile = Blob | ArrayBuffer | Uint8Array;
 
+/** all covered spans when there are gaps. otherwise use searchable_until_ms from zero. */
+type SearchableRanges = [start_ms: number, end_ms: number][];
+
 /** a single asset in the library */
 export type Asset = {
   asset_id: string;
@@ -35,6 +38,8 @@ export type Asset = {
   status: TaskStatus;
   metadata?: MediaMetadata;
   duration_ms?: number;
+  searchable_until_ms?: number | null;
+  searchable_ranges_ms?: SearchableRanges;
   thumbnail_url?: string;
   thumbnail_status?: "pending" | "ready" | "not_applicable";
   playback_url?: string | null;
@@ -508,6 +513,7 @@ export type SearchProcessingProgress = {
   index: string | null;
   index_id?: string;
   searchable_until_ms: number | null;
+  searchable_ranges_ms?: SearchableRanges;
   duration_ms: number | null;
 };
 
