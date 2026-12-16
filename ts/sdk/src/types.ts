@@ -108,6 +108,8 @@ export type MediaIndex = {
   model: string;
   segmentation: Record<string, unknown> | null;
   videos: number;
+  /** bytes of those videos' originals, as uploaded */
+  size_bytes: number;
   /** videos per model version that indexed them */
   videos_by_model: Record<string, number>;
   created_at: string;
