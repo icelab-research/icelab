@@ -123,10 +123,17 @@ export type CreateIndexRequest = {
   segmentation?: Record<string, unknown>;
 };
 
+export type RerankerOption = {
+  value: string;
+  label: string;
+  description: string;
+};
+
 export type IndexListResponse = {
   indexes: MediaIndex[];
   current_model: string;
   models_available: string[];
+  rerankers?: RerankerOption[];
 };
 
 // ─── ingest ──────────────────────────────────────────────────────────────────
@@ -374,6 +381,8 @@ export type SearchRequest = {
   feedback?: SearchFeedback;
   /** "high" adds an opt-in rerank pass after retrieval. default "fast". */
   accuracy?: SearchAccuracy;
+  /** explicit second-stage reranker (`"off"` or an available reranker from `GET /api/v1/indexes`, e.g. `"rr-v2"`). overrides `accuracy` when set. */
+  reranker?: string;
   /** refine visual hit bounds for a text-only search that returns JSON */
   refine?: boolean;
   /** when true, the response carries a cited `grounded_answer`. */

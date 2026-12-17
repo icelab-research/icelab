@@ -28,6 +28,7 @@ export type {
   CreateProjectRequest,
   GroundedAnswer,
   IndexListResponse,
+  RerankerOption,
   IngestBase,
   IngestFile,
   IngestLane,
