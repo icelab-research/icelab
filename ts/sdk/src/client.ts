@@ -39,6 +39,7 @@ import type {
   StorageConnectionsResponse,
   Task,
   TaskStatus,
+  UpdateAssetRequest,
   UpdateMonitorRequest,
 } from "./types.js";
 
@@ -735,7 +736,13 @@ export class IceLabMedia {
    * ```
    */
   async listAssets(params: ListAssetsParams = {}): Promise<AssetListResponse> {
-    const qs = toQueryString(singleIndex(params));
+    const { metadata, ...rest } = singleIndex(params);
+    const qs = toQueryString({
+      ...rest,
+      ...(metadata && Object.keys(metadata).length > 0
+        ? { metadata: JSON.stringify(metadata) }
+        : {}),
+    });
     return this.request<AssetListResponse>("GET", `/api/v1/assets${qs}`);
   }
 
@@ -784,6 +791,22 @@ export class IceLabMedia {
     return this.request<Asset>(
       "GET",
       `/api/v1/assets/${encodeURIComponent(assetId)}`,
+    );
+  }
+
+  /**
+   * update an asset's filename, key-value metadata (merge patch; `null` removes a key), or tags.
+   */
+  async updateAsset(
+    assetId: string,
+    body: UpdateAssetRequest,
+    params?: { index?: string; asset_class?: string; project_id?: string },
+  ): Promise<Asset> {
+    const qs = params ? toQueryString(singleIndex(params)) : "";
+    return this.request<Asset>(
+      "PATCH",
+      `/api/v1/assets/${encodeURIComponent(assetId)}${qs}`,
+      body,
     );
   }
 

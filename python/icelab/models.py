@@ -128,6 +128,7 @@ class AskRequest(_AskQuestion, total=False):
     index: str
     project_id: str
     tags: List[str]
+    metadata: Dict[str, Any]
     cameras: List[str]
     source_types: List[str]
     scope: str
@@ -235,6 +236,8 @@ class SearchRequest(TypedDict, total=False):
     asset_ids: List[str]
     asset_class: str
     project_id: str
+    tags: List[str]
+    metadata: Dict[str, Any]
     prefix: str
     scope: Literal["all"]
     threshold: float

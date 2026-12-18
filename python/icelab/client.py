@@ -147,6 +147,33 @@ class IceLabMedia:
         body = self._request("GET", f"/api/v1/assets/{path_segment(asset_id)}")
         return Asset.from_dict(body)
 
+    def update_asset(
+        self,
+        asset_id: str,
+        *,
+        filename: Optional[str] = None,
+        metadata: Optional[Dict[str, Any]] = None,
+        tags: Optional[List[str]] = None,
+        index: Optional[str] = None,
+        project_id: Optional[str] = None,
+    ) -> Asset:
+        """update an asset's filename, key-value metadata (merge patch; None removes a key), or tags."""
+        payload: Dict[str, Any] = {}
+        if filename is not None:
+            payload["filename"] = filename
+        if metadata is not None:
+            payload["metadata"] = metadata
+        if tags is not None:
+            payload["tags"] = tags
+        params = compact_dict({"index": index, "project_id": project_id})
+        body = self._request(
+            "PATCH",
+            f"/api/v1/assets/{path_segment(asset_id)}",
+            json=payload,
+            params=params or None,
+        )
+        return Asset.from_dict(body)
+
     def delete_asset(self, asset_id: str) -> None:
         """soft-delete an asset."""
         self._request("DELETE", f"/api/v1/assets/{path_segment(asset_id)}")

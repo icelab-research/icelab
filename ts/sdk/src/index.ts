@@ -43,6 +43,10 @@ export type {
   Monitor,
   MonitorEvent,
   MonitorEventListResponse,
+  MetadataFilter,
+  MetadataOps,
+  MetadataPredicate,
+  MetadataScalar,
   MonitorListResponse,
   MonitorMatchDetail,
   MonitorTriageMoment,
@@ -75,5 +79,6 @@ export type {
   SyncedClipItem,
   Task,
   TaskStatus,
+  UpdateAssetRequest,
   UpdateMonitorRequest,
 } from "./types.js";

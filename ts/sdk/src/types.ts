@@ -251,6 +251,33 @@ export type Task = {
 
 // ─── assets ──────────────────────────────────────────────────────────────────
 
+export type MetadataScalar = string | number | boolean;
+
+export type MetadataOps = {
+  $eq?: MetadataScalar;
+  $ne?: MetadataScalar;
+  $in?: MetadataScalar[];
+  $nin?: MetadataScalar[];
+  $gt?: string | number;
+  $gte?: string | number;
+  $lt?: string | number;
+  $lte?: string | number;
+  $exists?: boolean;
+};
+
+export type MetadataPredicate = MetadataScalar | MetadataScalar[] | MetadataOps;
+
+/** Case-sensitive key-value metadata filter (AND across keys). */
+export type MetadataFilter = Record<string, MetadataPredicate>;
+
+export type UpdateAssetRequest = {
+  filename?: string;
+  /** Flat key-value merge patch (`null` removes a key; scalar sets/overwrites). */
+  metadata?: Record<string, MetadataScalar | null>;
+  /** Replacement tag list (empty array clears tags). */
+  tags?: string[];
+};
+
 export type ListAssetsParams = {
   page?: number;
   /** max 50 */
@@ -259,6 +286,8 @@ export type ListAssetsParams = {
   /** index name (alias for `asset_class`) */
   index?: string;
   asset_class?: string;
+  /** optional key-value metadata filter (serialized as JSON query param). */
+  metadata?: MetadataFilter;
 };
 
 export type AssetListResponse = {
@@ -289,6 +318,8 @@ export type AskRequest = {
   index?: string;
   project_id?: string;
   tags?: string[];
+  /** optional case-sensitive key-value metadata filter. */
+  metadata?: MetadataFilter;
   cameras?: string[];
   source_types?: string[];
   scope?: string;
@@ -365,6 +396,8 @@ export type SearchRequest = {
   limit?: number;
   /** optional asset tag filter */
   tags?: string[];
+  /** optional case-sensitive key-value metadata filter (exact, array-OR, or operators). */
+  metadata?: MetadataFilter;
   /**
    * when set, searches the transcript index for this prefix instead of the
    * video index. results include a `text` field with the matched transcript
@@ -489,6 +522,8 @@ export type SearchResultText = SearchResult & {
 };
 
 export type SearchResult = {
+  /** customer metadata attached to the video, when present. */
+  metadata?: Record<string, unknown>;
   /** stable clip identifier (`{document_id}:{start_ms}:{end_ms}`) for clip-level feedback */
   clip_id?: string;
   run_id?: string;
