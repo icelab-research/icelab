@@ -17,7 +17,7 @@ The first CMake configure may need network access to fetch `nlohmann_json` and
 With network access:
 
 ```bash
-cmake -S . -B build -DRAIDZERO_FETCH_DEPS=ON -DRAIDZERO_INSTALL=OFF
+cmake -S . -B build -DICELAB_FETCH_DEPS=ON -DICELAB_INSTALL=OFF
 cmake --build build
 ```
 
@@ -25,18 +25,18 @@ With local Homebrew dependencies:
 
 ```bash
 brew install nlohmann-json cpr
-cmake -S . -B build -DRAIDZERO_FETCH_DEPS=OFF -DRAIDZERO_INSTALL=OFF
+cmake -S . -B build -DICELAB_FETCH_DEPS=OFF -DICELAB_INSTALL=OFF
 cmake --build build
 ```
 
-Use `RAIDZERO_INSTALL=OFF` for this example app. The SDK install/export rules
+Use `ICELAB_INSTALL=OFF` for this example app. The SDK install/export rules
 can fail when dependencies are pulled by `FetchContent`, because install exports
 expect every linked target to belong to an export set.
 
 ## smoke check
 
 ```bash
-cmake -S . -B build
+cmake -S . -B build -DICELAB_INSTALL=OFF
 cmake --build build
 ```
 
