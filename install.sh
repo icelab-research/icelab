@@ -53,7 +53,14 @@ resolve_version() {
   tag="$(curl -fsSL -H 'Accept: application/vnd.github+json' "$api_url" \
     | sed -n 's/.*"tag_name":[[:space:]]*"\(cli-v[^"]*\)".*/\1/p' \
     | head -n 1)"
-  [ -n "$tag" ] || fail "could not find a published cli-v* release on ${REPO}"
+  # shared IPs can exhaust the API quota. latest may point at another product.
+  if [ -z "$tag" ]; then
+    latest="$(curl -fsSIL -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest")" || latest=""
+    case "$latest" in
+      "https://github.com/${REPO}/releases/tag/cli-v"*) tag="${latest##*/}" ;;
+    esac
+  fi
+  [ -n "$tag" ] || fail "could not find a published cli-v* release on ${REPO}; set ICELAB_VERSION to install a specific version"
   printf '%s' "${tag#cli-v}"
 }
 
