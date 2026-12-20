@@ -8,7 +8,7 @@ This repository holds the SDKs, documentation, and example apps for ingesting
 media and searching it with the [Ice Lab API](https://icelab.sh/api) and the
 `icelab` CLI & MCP server.
 
-[Documentation](https://docs.icelab.sh) · [Quickstart](https://docs.icelab.sh/quickstart) · [SDK Overview](https://docs.icelab.sh/sdks/overview) · [`llms.txt`](https://docs.icelab.sh/llms.txt) · [Explore the API](https://icelab.sh/api) · [Meet Ice Lab](https://icelab.sh/company) · [Contact](mailto:contact@icelab.sh)
+[Documentation](https://docs.icelab.sh) · [Get started](https://docs.icelab.sh/docs/get-started) · [SDK Guide](https://docs.icelab.sh/docs/sdks) · [`llms.txt`](https://docs.icelab.sh/llms.txt) · [Explore the API](https://icelab.sh/api) · [Meet Ice Lab](https://icelab.sh/company) · [Contact](mailto:contact@icelab.sh)
 
 ## Contents
 
@@ -70,15 +70,15 @@ its installation guide for setup details. For examples, copy `.env.example` to
 
 | language | package | links |
 | --- | --- | --- |
-| TypeScript / JavaScript | [`@ice-lab/media`](https://www.npmjs.com/package/@ice-lab/media) (npm) | [source](ts/sdk) · [README](ts/sdk/README.md) · [docs](https://docs.icelab.sh/sdks/typescript) |
-| Python | [`icelab-media`](https://pypi.org/project/icelab-media/) (PyPI) | [source](python) · [README](python/README.md) · [docs](https://docs.icelab.sh/sdks/python) |
-| Go | [`github.com/icelab-research/icelab/go`](https://pkg.go.dev/github.com/icelab-research/icelab/go) (pkg.go.dev) | [source](go) · [README](go/README.md) · [docs](https://docs.icelab.sh/sdks/go) |
-| Rust | [`icelab_media`](https://crates.io/crates/icelab_media) (crates.io) | [source](rust) · [README](rust/README.md) · [docs](https://docs.icelab.sh/sdks/rust) |
-| Java | [`sh.icelab:icelab-media-java`](https://central.sonatype.com/artifact/sh.icelab/icelab-media-java) (Maven Central) | [source](java) · [README](java/README.md) · [docs](https://docs.icelab.sh/sdks/java) |
-| Kotlin | [`sh.icelab:icelab-media-kotlin`](https://central.sonatype.com/artifact/sh.icelab/icelab-media-kotlin) (Maven Central) | [source](kotlin) · [README](kotlin/README.md) · [docs](https://docs.icelab.sh/sdks/kotlin) |
-| Elixir | [`:icelab`](https://hex.pm/packages/icelab) (Hex) | [source](elixir/icelab) · [README](elixir/icelab/README.md) · [docs](https://docs.icelab.sh/sdks/elixir) |
+| TypeScript / JavaScript | [`@ice-lab/media`](https://www.npmjs.com/package/@ice-lab/media) (npm) | [source](ts/sdk) · [README](ts/sdk/README.md) · [docs](https://docs.icelab.sh/docs/sdks) |
+| Python | [`icelab-media`](https://pypi.org/project/icelab-media/) (PyPI) | [source](python) · [README](python/README.md) · [docs](https://docs.icelab.sh/docs/sdks) |
+| Go | [`github.com/icelab-research/icelab/go`](https://pkg.go.dev/github.com/icelab-research/icelab/go) (pkg.go.dev) | [source](go) · [README](go/README.md) · [docs](https://docs.icelab.sh/docs/sdks) |
+| Rust | [`icelab_media`](https://crates.io/crates/icelab_media) (crates.io) | [source](rust) · [README](rust/README.md) · [docs](https://docs.icelab.sh/docs/sdks) |
+| Java | [`sh.icelab:icelab-media-java`](https://central.sonatype.com/artifact/sh.icelab/icelab-media-java) (Maven Central) | [source](java) · [README](java/README.md) · [docs](https://docs.icelab.sh/docs/sdks) |
+| Kotlin | [`sh.icelab:icelab-media-kotlin`](https://central.sonatype.com/artifact/sh.icelab/icelab-media-kotlin) (Maven Central) | [source](kotlin) · [README](kotlin/README.md) · [docs](https://docs.icelab.sh/docs/sdks) |
+| Elixir | [`:icelab`](https://hex.pm/packages/icelab) (Hex) | [source](elixir/icelab) · [README](elixir/icelab/README.md) · [docs](https://docs.icelab.sh/docs/sdks) |
 
-The [C++ helper](cpp) is source-only ([README](cpp/README.md) · [docs](https://docs.icelab.sh/sdks/cpp)).
+The [C++ helper](cpp) is source-only ([README](cpp/README.md) · [docs](https://docs.icelab.sh/docs/sdks)).
 
 ## Example apps
 
@@ -100,10 +100,10 @@ Start with the full examples index in [`apps/EXAMPLES.md`](apps/EXAMPLES.md).
 
 Read the hosted documentation at [docs.icelab.sh](https://docs.icelab.sh):
 
-- [Quickstart](https://docs.icelab.sh/quickstart) ([source](docs/quickstart.mdx))
-- [How it works](https://docs.icelab.sh/how-it-works) ([source](docs/how-it-works.mdx))
-- [API tokens](https://docs.icelab.sh/api-tokens) ([source](docs/api-tokens.mdx))
-- [SDK overview](https://docs.icelab.sh/sdks/overview) ([source](docs/sdks/overview.mdx))
+- [Get started](https://docs.icelab.sh/docs/get-started)
+- [Connect your agent](https://docs.icelab.sh/docs/agent-setup)
+- [CLI authentication](https://docs.icelab.sh/docs/cli/auth)
+- [SDK guide](https://docs.icelab.sh/docs/sdks)
 - [`llms.txt`](https://docs.icelab.sh/llms.txt) and [video search skill](https://docs.icelab.sh/skills/icelab-video-search/SKILL.md)
 
 Each SDK directory also contains its own API, installation, and build instructions.
