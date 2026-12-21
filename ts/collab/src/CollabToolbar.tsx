@@ -1219,25 +1219,26 @@ export function CollabToolbar({
     return () => window.clearInterval(timer);
   }, [typingByAnchor]);
 
+  const stopTyping = useCallback(
+    (anchorId: string, name = displayNameRef.current) => {
+      if (lastTypingSentRef.current?.anchorId !== anchorId) return;
+      broadcastPacket({ type: "typing", peerId: selfId, name, color: selfColor, anchorId, typing: false });
+      lastTypingSentRef.current = null;
+    },
+    [broadcastPacket, selfColor, selfId],
+  );
+
   // clear our own typing signal if the user closes or switches threads
   useEffect(() => {
     const prevAnchor = lastTypingSentRef.current?.anchorId;
     if (prevAnchor && prevAnchor !== activeTarget?.anchorId) {
-      broadcastPacket({
-        type: "typing",
-        peerId: selfId,
-        name: displayNameRef.current,
-        color: selfColor,
-        anchorId: prevAnchor,
-        typing: false,
-      });
-      lastTypingSentRef.current = null;
+      stopTyping(prevAnchor);
       if (typingIdleTimerRef.current !== null) {
         window.clearTimeout(typingIdleTimerRef.current);
         typingIdleTimerRef.current = null;
       }
     }
-  }, [activeTarget?.anchorId, broadcastPacket, selfColor, selfId]);
+  }, [activeTarget?.anchorId, stopTyping]);
 
   const emitTyping = useCallback(
     (isTyping: boolean) => {
@@ -1248,17 +1249,7 @@ export function CollabToolbar({
         typingIdleTimerRef.current = null;
       }
       if (!isTyping) {
-        if (lastTypingSentRef.current?.anchorId === anchorId) {
-          broadcastPacket({
-            type: "typing",
-            peerId: selfId,
-            name: displayNameRef.current,
-            color: selfColor,
-            anchorId,
-            typing: false,
-          });
-          lastTypingSentRef.current = null;
-        }
+        stopTyping(anchorId);
         return;
       }
 
@@ -1281,20 +1272,10 @@ export function CollabToolbar({
 
       typingIdleTimerRef.current = window.setTimeout(() => {
         typingIdleTimerRef.current = null;
-        if (lastTypingSentRef.current?.anchorId === anchorId) {
-          broadcastPacket({
-            type: "typing",
-            peerId: selfId,
-            name: displayNameRef.current,
-            color: selfColor,
-            anchorId,
-            typing: false,
-          });
-          lastTypingSentRef.current = null;
-        }
+        stopTyping(anchorId);
       }, 2_500);
     },
-    [activeTarget, broadcastPacket, selfColor, selfId],
+    [activeTarget, broadcastPacket, selfColor, selfId, stopTyping],
   );
 
   function formatTypingLabel(typers: Array<{ name: string }>): string {
@@ -1350,17 +1331,7 @@ export function CollabToolbar({
       return next;
     });
     broadcastPacket({ type: "comment:created", comment: newComment, editToken: editTokenRef.current });
-    if (lastTypingSentRef.current?.anchorId === activeTarget.anchorId) {
-      broadcastPacket({
-        type: "typing",
-        peerId: selfId,
-        name: displayName,
-        color: selfColor,
-        anchorId: activeTarget.anchorId,
-        typing: false,
-      });
-      lastTypingSentRef.current = null;
-    }
+    stopTyping(activeTarget.anchorId, displayName);
     if (typingIdleTimerRef.current !== null) {
       window.clearTimeout(typingIdleTimerRef.current);
       typingIdleTimerRef.current = null;

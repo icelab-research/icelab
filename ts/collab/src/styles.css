@@ -201,7 +201,7 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
 }
 
 .ilc-pin[data-dragging="true"] {
-  z-index: 9999;
+  z-index: 10001;
   cursor: grabbing;
   transform: scale(1.14);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
@@ -220,7 +220,7 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
 }
 
 .ilc-active-pin[data-dragging="true"] {
-  z-index: 10000;
+  z-index: 10001;
   cursor: grabbing;
   animation: none;
 }
@@ -270,7 +270,7 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
 /* Obsidian composer & thread card */
 .ilc-composer-wrap {
   position: fixed;
-  z-index: 9998;
+  z-index: 10000;
   width: 360px;
   max-width: calc(100vw - 2rem);
   transform-origin: top left;
