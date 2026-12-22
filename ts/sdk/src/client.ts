@@ -949,10 +949,9 @@ export class IceLabMedia {
 
 
   /**
-   * ask the server to wake the gpu search model before an exact search, e.g. when a
-   * search box opens. it answers at once and never charges; the server keeps
-   * wakes scarce, and this client sends at most one a minute. resolves
-   * `false` when nothing was started or the call failed; it never throws.
+   * Prepare for a first search when someone focuses the search box.
+   * Each client sends at most one request per minute. If this resolves to
+   * `false`, continue searching without retrying this call.
    */
   async warm(): Promise<boolean> {
     const now = performance.now();

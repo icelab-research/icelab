@@ -346,16 +346,6 @@ for await (const { event, data } of client.searchStream({
 }
 ```
 
-### Warming Up
-
-`warm()` asks the server to wake the GPU search model before an exact search, for example when a search box opens. It answers at once, never charges, and resolves `false` instead of throwing. The client sends at most one wake a minute, and the server limits wakes per organization.
-
-```ts
-searchInput.addEventListener("focus", () => void client.warm());
-```
-
-The client never warms on its own: short-lived processes that never search would otherwise wake a paid GPU and spend the organization's wake budget.
-
 ### Search By Asset Class
 
 ```ts
