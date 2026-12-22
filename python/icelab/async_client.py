@@ -27,6 +27,7 @@ from ._wire import (
     decode_response,
     incomplete_ask_stream,
     is_retryable_alert_error,
+    list_assets_query,
     normalize_ingest_request,
     path_segment,
 )
@@ -141,7 +142,7 @@ class AsyncIceLabMedia:
     ) -> AssetListResponse:
         """list all assets in the library, paginated."""
         body = await self._request(
-            "GET", "/api/v1/assets", params=compact_dict(params or {})
+            "GET", "/api/v1/assets", params=list_assets_query(params or {})
         )
         return AssetListResponse.from_dict(body)
 

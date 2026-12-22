@@ -27,6 +27,7 @@ from ._wire import (
     decode_response,
     incomplete_ask_stream,
     is_retryable_alert_error,
+    list_assets_query,
     normalize_ingest_request,
     path_segment,
 )
@@ -139,7 +140,7 @@ class IceLabMedia:
         params: Optional[ListAssetsParams] = None,
     ) -> AssetListResponse:
         """list all assets in the library, paginated."""
-        body = self._request("GET", "/api/v1/assets", params=compact_dict(params or {}))
+        body = self._request("GET", "/api/v1/assets", params=list_assets_query(params or {}))
         return AssetListResponse.from_dict(body)
 
     def get_asset(self, asset_id: str) -> Asset:

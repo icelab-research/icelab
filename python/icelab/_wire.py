@@ -40,6 +40,14 @@ def compact_dict(values: Mapping[str, Any]) -> Dict[str, Any]:
     return {key: value for key, value in values.items() if value is not None}
 
 
+def list_assets_query(params: Mapping[str, Any]) -> Dict[str, Any]:
+    """encode the metadata filter as one JSON query parameter."""
+    query = compact_dict(params)
+    if isinstance(query.get("metadata"), dict):
+        query["metadata"] = json.dumps(query["metadata"], separators=(",", ":"))
+    return query
+
+
 def normalize_ingest_request(request: Mapping[str, Any]) -> Dict[str, Any]:
     """map deprecated ingest names to the current wire contract."""
     normalized = compact_dict(request)

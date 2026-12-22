@@ -110,6 +110,7 @@ IngestRequest = Union[UrlIngestRequest, S3IngestRequest, FileIngestRequest]
 class ListAssetsParams(TypedDict, total=False):
     page: int
     limit: int
+    metadata: Union[Dict[str, Any], str]
 
 
 class _AskHistoryTurn(TypedDict):
