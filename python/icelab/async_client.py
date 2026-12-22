@@ -223,10 +223,10 @@ class AsyncIceLabMedia:
             raise IceLabMediaRequestTimeoutError(self._timeout_ms) from exc
 
     async def warm(self) -> bool:
-        """wake the gpu search model before an exact search, e.g. when a search box opens.
+        """Prepare for a first search when someone focuses the search box.
 
-        answers at once and never charges. sends at most one wake a minute and
-        returns false instead of raising when nothing was started.
+        Each client sends at most one request per minute. A False result
+        means you can continue searching without retrying this call.
         """
         now = time.monotonic()
         if now - self._last_warm < WARM_COOLDOWN_S:

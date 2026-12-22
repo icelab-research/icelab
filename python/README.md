@@ -176,18 +176,6 @@ search = client.search(
 
 To intentionally search every asset, pass `{"scope": "all"}`.
 
-### Warming Up
-
-`warm()` asks the server to wake the GPU search model before an exact search, for example
-when a search box opens. It answers at once, never charges, and returns `False`
-instead of raising. The client sends at most one wake a minute, and the server
-limits wakes per organization. The client never warms on its own, so short-lived
-scripts that never search don't wake a paid GPU.
-
-```python
-client.warm()
-```
-
 ## Assets
 
 ```python
