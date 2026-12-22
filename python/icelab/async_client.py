@@ -155,13 +155,13 @@ class AsyncIceLabMedia:
         asset_id: str,
         *,
         filename: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-        tags: Optional[List[str]] = None,
+        metadata: Optional[dict[str, Any]] = None,
+        tags: Optional[list[str]] = None,
         index: Optional[str] = None,
         project_id: Optional[str] = None,
     ) -> Asset:
         """update an asset's filename, key-value metadata (merge patch; None removes a key), or tags."""
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if filename is not None:
             payload["filename"] = filename
         if metadata is not None:
