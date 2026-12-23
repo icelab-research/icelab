@@ -9,6 +9,7 @@ import time
 
 from icelab import AsyncIceLabMedia, IceLabMedia, PollTaskOptions, UrlIngestRequest
 
+from . import _print_results
 from .config import config
 
 POLL_OPTIONS: PollTaskOptions = {"interval_ms": 1500, "timeout_ms": 300_000}
@@ -18,20 +19,6 @@ def url_request(url: str) -> UrlIngestRequest:
     # Reuse the same asset on retries and across both demo clients.
     digest = hashlib.sha256(url.encode()).hexdigest()[:16]
     return {"source": "url", "url": url, "asset_id": f"python-example-{digest}"}
-
-
-def _ms_to_time(ms: int) -> str:
-    """
-    Convert a duration in milliseconds to a minutes:seconds string.
-    
-    Parameters:
-        ms (int): Duration in milliseconds.
-    
-    Returns:
-        str: Time formatted as "M:SS" where minutes have no leading zeros and seconds are zero-padded to two digits.
-    """
-    s = ms // 1000
-    return f"{s // 60}:{s % 60:02d}"
 
 
 def run_sync_demo(url: str, query: str) -> None:
@@ -62,11 +49,7 @@ def run_sync_demo(url: str, query: str) -> None:
 
     print(f"  🔍 searching: \"{query}\"")
     results = client.search({"query": query, "asset_ids": [resp.asset_id]})
-    if not results.results:
-        print("  (no results)")
-    for i, r in enumerate(results.results, 1):
-        start, end = _ms_to_time(r.start_ms), _ms_to_time(r.end_ms)
-        print(f"  {i}. score={r.score:.2f}  {start}–{end}  {r.match_type}")
+    _print_results(results.results)
 
 
 async def run_async_demo(url: str, query: str) -> None:
@@ -96,8 +79,4 @@ async def run_async_demo(url: str, query: str) -> None:
 
         print(f"  🔍 searching: \"{query}\"")
         results = await client.search({"query": query, "asset_ids": [resp.asset_id]})
-        if not results.results:
-            print("  (no results)")
-        for i, r in enumerate(results.results, 1):
-            start, end = _ms_to_time(r.start_ms), _ms_to_time(r.end_ms)
-            print(f"  {i}. score={r.score:.2f}  {start}–{end}  {r.match_type}")
+        _print_results(results.results)

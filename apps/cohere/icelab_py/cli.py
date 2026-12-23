@@ -8,6 +8,8 @@ from uuid import uuid4
 
 from icelab import IceLabMedia, SearchRequest, UrlIngestRequest
 
+from . import _ms_to_time, _print_results
+
 
 def _client() -> IceLabMedia:
     """
@@ -19,38 +21,6 @@ def _client() -> IceLabMedia:
     from .config import config
 
     return IceLabMedia(api_key=config.api_key, base_url=config.base_url)
-
-
-def _print_results(results: list) -> None:
-    """
-    Prints a formatted list of search results to stdout.
-    
-    When `results` is empty or falsy, prints "  (no results)". Otherwise prints one indexed line per result containing the score (two decimal places), a start–end time range formatted as M:SS, and the result's `match_type`.
-    
-    Parameters:
-        results (list): Iterable of result objects with attributes `start_ms` (int), `end_ms` (int), `score` (float), and `match_type` (str).
-    """
-    if not results:
-        print("  (no results)")
-        return
-    for i, r in enumerate(results, 1):
-        start = _ms_to_time(r.start_ms)
-        end = _ms_to_time(r.end_ms)
-        print(f"  {i}. score={r.score:.2f}  {start}–{end}  {r.match_type}")
-
-
-def _ms_to_time(ms: int) -> str:
-    """
-    Format a duration given in milliseconds as an `M:SS` timestamp.
-    
-    Parameters:
-        ms (int): Duration in milliseconds; fractional seconds are truncated.
-    
-    Returns:
-        str: A timestamp string in `M:SS` where `M` is minutes and `SS` is two-digit seconds.
-    """
-    s = ms // 1000
-    return f"{s // 60}:{s % 60:02d}"
 
 
 # ── subcommand handlers ───────────────────────────────────────────────────────
