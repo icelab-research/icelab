@@ -326,9 +326,8 @@ impl IngestRequest {
     }
 
     /// deprecated compatibility alias for [`Self::media_kind`].
-    pub fn media_type(mut self, media_type: MediaType) -> Self {
-        self.media_type = Some(media_type);
-        self
+    pub fn media_type(self, media_type: MediaType) -> Self {
+        self.media_kind(media_type)
     }
 
     /// Scope the asset to a project UUID.
