@@ -20,6 +20,10 @@ import {
 } from "./icons";
 import type { CollabComment, CollabPeer, CollabToolbarProps, CollabUser } from "./types";
 
+type TypingPeers = Record<string, { id: string; name: string; color: string; updatedAt: number }>;
+type PinPosition = { anchorId: string; left: number; top: number };
+type CommentPin = PinPosition & { count: number; color: string };
+
 interface ActiveTarget {
   anchorId: string;
   excerpt: string;
@@ -298,17 +302,9 @@ export function CollabToolbar({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [typingByAnchor, setTypingByAnchor] = useState<
-    Record<string, Record<string, { id: string; name: string; color: string; updatedAt: number }>>
-  >({});
-  const [pinPositions, setPinPositions] = useState<
-    Array<{ anchorId: string; count: number; color: string; top: number; left: number }>
-  >([]);
-  const [draggingPin, setDraggingPin] = useState<{
-    anchorId: string;
-    left: number;
-    top: number;
-  } | null>(null);
+  const [typingByAnchor, setTypingByAnchor] = useState<Record<string, TypingPeers>>({});
+  const [pinPositions, setPinPositions] = useState<CommentPin[]>([]);
+  const [draggingPin, setDraggingPin] = useState<PinPosition | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -714,7 +710,7 @@ export function CollabToolbar({
           let changed = false;
           const cleaned: typeof prev = {};
           for (const [anchor, byPeer] of Object.entries(prev)) {
-            const kept: Record<string, { id: string; name: string; color: string; updatedAt: number }> = {};
+            const kept: TypingPeers = {};
             for (const [pid, info] of Object.entries(byPeer)) {
               if (activeIds.has(pid)) kept[pid] = info;
               else changed = true;
@@ -1023,8 +1019,7 @@ export function CollabToolbar({
       list.push(c);
       grouped.set(c.anchor_id, list);
     }
-    const next: Array<{ anchorId: string; count: number; color: string; top: number; left: number }> =
-      [];
+    const next: CommentPin[] = [];
     grouped.forEach((list, anchorId) => {
       const pt = resolvePinDocPoint(anchorId, blocks);
       if (!pt) return;
@@ -1206,7 +1201,7 @@ export function CollabToolbar({
         let changed = false;
         const next: typeof prev = {};
         for (const [anchor, byPeer] of Object.entries(prev)) {
-          const kept: Record<string, { id: string; name: string; color: string; updatedAt: number }> = {};
+          const kept: TypingPeers = {};
           for (const [pid, info] of Object.entries(byPeer)) {
             if (info.updatedAt >= cutoff) kept[pid] = info;
             else changed = true;
