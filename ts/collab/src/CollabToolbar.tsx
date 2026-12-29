@@ -823,7 +823,24 @@ export function CollabToolbar({
           return next;
         });
         setComments((prev) => {
-          if (prev.some((c) => c.id === incoming.id)) return prev;
+          // our own comment echoed back: the server decides who wrote it and whether they're verified.
+          if (prev.some((c) => c.id === incoming.id)) {
+            const next = prev.map((c) =>
+              c.id === incoming.id
+                ? {
+                    ...c,
+                    author_id: incoming.author_id,
+                    author_name: incoming.author_name,
+                    author_avatar: incoming.author_avatar,
+                    author_color: incoming.author_color,
+                    is_verified: Boolean(incoming.is_verified),
+                    created_at: incoming.created_at,
+                  }
+                : c,
+            );
+            persistComments(storageKey, next);
+            return next;
+          }
           const next = [...prev, incoming];
           persistComments(storageKey, next);
           return next;
@@ -1304,7 +1321,8 @@ export function CollabToolbar({
       author_name: displayName,
       author_avatar: identity?.avatar ?? null,
       author_color: selfColor,
-      is_verified: Boolean(identity?.verified ?? identity),
+      // with a server, wait for its echo before showing the verified badge.
+      is_verified: wsUrl ? false : Boolean(identity?.verified ?? identity),
       resolved: false,
       body: draft.trim(),
       created_at: new Date().toISOString(),
