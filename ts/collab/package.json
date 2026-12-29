@@ -1,7 +1,7 @@
 {
   "name": "@ice-lab/collab",
-  "version": "0.1.4",
-  "description": "Drop-in multiplayer cursors, live presence, and pinned comments toolbar for React apps, backed by Cloudflare Durable Objects",
+  "version": "0.2.0",
+  "description": "Drop-in multiplayer cursors, live presence, and pinned comments toolbar for React apps, backed by Cloudflare Durable Objects or your own database",
   "license": "MIT",
   "author": "Ice Lab",
   "type": "module",
@@ -27,6 +27,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./server": {
+      "import": {
+        "types": "./dist/server.d.ts",
+        "default": "./dist/server.js"
+      },
+      "require": {
+        "types": "./dist/server.d.cts",
+        "default": "./dist/server.cjs"
+      }
+    },
     "./styles.css": "./dist/styles.css"
   },
   "files": [
@@ -47,7 +57,7 @@
     "react-dom": ">=18.0.0"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "rm -rf dist && tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit"
   },

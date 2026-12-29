@@ -36,7 +36,7 @@ export interface CollabPeer {
 export interface CollabToolbarProps {
   /** Room/page identifier (e.g. current pathname). Defaults to `window.location.pathname`. */
   room?: string;
-  /** Cloudflare Durable Object WebSocket base URL (e.g. `wss://collab.icelab.sh`). Falls back to multi-tab BroadcastChannel + localStorage when omitted. */
+  /** Collab server WebSocket base URL: the bundled Cloudflare Worker or a self-hosted `@ice-lab/collab/server` (e.g. `wss://collab.icelab.sh`). Comments are saved there. Falls back to multi-tab BroadcastChannel + localStorage when omitted. */
   wsUrl?: string;
   /** Signed-in user identity or async resolver. Guests can always comment when omitted or null. */
   user?: CollabUser | (() => Promise<CollabUser | null>);

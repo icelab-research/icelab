@@ -22,6 +22,7 @@ Drop-in multiplayer cursors, live presence, and click-anywhere pinned comments f
 - **Self-contained stylesheet** — import `@ice-lab/collab/styles.css` once; no Tailwind or CSS-in-JS runtime required.
 - **Click-anywhere spatial pinning** — anchor comment threads to any heading, paragraph, code block, figure, table, or arbitrary viewport coordinate.
 - **Hibernation WebSockets + SQLite Durable Objects** — one `CollabRoom` Durable Object per page path handles live 30 fps cursor streaming, presence avatars, and persistent SQLite comment storage.
+- **Bring your own database** — `@ice-lab/collab/server` runs the same protocol on Bun or Node and saves comments to Postgres, SQLite or any store you write.
 - **Zero-backend local & offline mode** — omit `wsUrl` to sync cursors, presence, and comments across browser tabs via `BroadcastChannel` and `localStorage`.
 
 ## Visual Overview
@@ -96,12 +97,24 @@ export function RootLayout({
 
 > **Local / offline mode:** Omit `wsUrl` during local development or static previews to run completely serverless with instant multi-tab `BroadcastChannel` + `localStorage` synchronization.
 
+## Where comments are stored
+
+Comments are saved wherever `wsUrl` points. The toolbar itself never connects to a database.
+
+| `wsUrl` | Comments are saved in | Your own database? |
+| :--- | :--- | :--- |
+| omitted | the browser's `localStorage`, shared across tabs | No. Each browser keeps its own copy. |
+| the [bundled Worker](#cloudflare-durable-object-worker) | SQLite inside one Cloudflare Durable Object per page | No. Cloudflare holds it. Read it over `GET /comments?path=<room>` or the `COMMENT_WEBHOOK_URL` push. |
+| a [self-hosted server](#self-hosted-server-with-your-own-database) | any database you pass to `createCollabServer({ store })` | Yes: Postgres, SQLite or your own store. |
+
+So "save comments to our database" means running the self-hosted server with `postgresStore(DATABASE_URL)`. The `COMMENT_WEBHOOK_URL` push only sends new comments, not edits, moves or resolves, so it can't keep a copy in sync.
+
 ## Props (`CollabToolbarProps`)
 
 | Prop | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `room` | `string` | `window.location.pathname` | Room or page identifier used to scope cursors, presence, and comments. |
-| `wsUrl` | `string` | `undefined` | Cloudflare Durable Object Worker or [self-hosted WebSocket server](#self-hosted-websocket-server) base URL (e.g. `wss://collab.example.com`). Connects to `${wsUrl}/ws?path=${encodeURIComponent(room)}`. Falls back to multi-tab `BroadcastChannel` + `localStorage` when omitted. |
+| `wsUrl` | `string` | `undefined` | Cloudflare Durable Object Worker or [self-hosted server](#self-hosted-server-with-your-own-database) base URL (e.g. `wss://collab.example.com`). Connects to `${wsUrl}/ws?path=${encodeURIComponent(room)}`. Falls back to multi-tab `BroadcastChannel` + `localStorage` when omitted. |
 | `user` | `CollabUser \| (() => Promise<CollabUser \| null>)` | `undefined` | Signed-in user identity (`{ id?, name, avatar?, verified? }`) or async resolver. Guests can always comment when omitted or `null`. |
 | `brandBadge` | `string` | `"ICE LAB"` | Short badge rendered next to verified signed-in authors (`is_verified: true`). |
 | `highlightSelector` | `string` | `'figure, pre, [role="tabpanel"], [role="tablist"], table, blockquote, h1, h2, h3, p, li, .not-prose > div, nav a'` | CSS selector for block elements softly highlighted on hover in Comment mode. Clicking outside matched elements still pins at the exact cursor coordinate. |
@@ -234,137 +247,104 @@ export default {
 };
 ```
 
-## Self-hosted WebSocket server
+## Self-hosted server with your own database
 
-Not on Cloudflare? `wsUrl` accepts any WebSocket server that speaks the same small JSON protocol as `worker/`. The client opens `${wsUrl}/ws?path=<room>` and expects:
+`@ice-lab/collab/server` runs the same protocol as the bundled Worker on any WebSocket server and saves comments through a store, the way Mastra takes `storage`. It has no dependencies.
 
-| Direction | Message |
-| :--- | :--- |
-| server → client (on connect) | `{ type: "init", comments, peers }` |
-| client → server | `{ type: "join", peer }` → server broadcasts `{ type: "peers", peers }` to the room |
-| client → server | `{ type: "cursor", x, y, mode, hoveredAnchor }` → server sends `{ type: "cursor", peerId, name, avatar, color, isVerified, x, y, mode, hoveredAnchor }` to everyone else |
-| client → server | `{ type: "comment:created", comment }` → server stores it and broadcasts `{ type: "comment:created", comment }` |
-| client → server | `{ type: "comment:updated", id, body }` → server updates SQLite and broadcasts `{ type: "comment:updated", id, body }` |
-| client → server | `{ type: "comment:resolve", anchorId, resolved }` → server broadcasts `{ type: "comment:resolved", anchorId, resolved }` |
-| client → server | `{ type: "typing", anchorId, typing }` → server broadcasts `{ type: "typing", peerId, name, color, anchorId, typing }` to everyone else |
+| Store | Saves to | Pass |
+| :--- | :--- | :--- |
+| `postgresStore(db)` | Postgres | a connection string (Bun, via `Bun.SQL`) or a query function for any client |
+| `sqliteStore(db)` | SQLite | a file path (Bun, via `bun:sqlite`) or an open `node:sqlite` / `better-sqlite3` database |
+| `memoryStore()` | process memory, lost on restart | nothing (the default) |
 
-On disconnect, broadcast `{ type: "peers", peers }` again. A complete single-file server for [Bun](https://bun.sh) with SQLite persistence and no dependencies:
+The SQL stores create a `collab_comments` table on first use (rename it with `{ table: "..." }`). It uses the same columns as the Worker: `resolved` and `is_verified` are `INTEGER` 0/1, and `created_at` is ISO-8601 `TEXT`, so query it as `WHERE resolved = 0 ORDER BY created_at`.
+
+### Bun + Postgres
 
 ```ts
-// server.ts — self-hosted collab server (Bun + SQLite), same protocol as worker/
-import { Database } from "bun:sqlite";
-import type { ServerWebSocket } from "bun";
+// server.ts
+import { createCollabServer, postgresStore } from "@ice-lab/collab/server";
 
-type Peer = { id: string; name: string; avatar: string | null; color: string; isVerified: boolean };
-type Socket = ServerWebSocket<{ room: string; peer?: Peer }>;
+const collab = createCollabServer({
+  store: postgresStore(process.env.DATABASE_URL!),
+  onComment: (comment) => console.log("new comment", comment.page_path, comment.body),
+});
 
-const db = new Database(process.env.COLLAB_DB ?? "collab.sqlite");
-db.run(`CREATE TABLE IF NOT EXISTS collab_comments (
-  id TEXT PRIMARY KEY, page_path TEXT NOT NULL, anchor_id TEXT NOT NULL,
-  excerpt TEXT NOT NULL DEFAULT '', author_name TEXT NOT NULL, author_avatar TEXT,
-  author_color TEXT NOT NULL, is_verified INTEGER NOT NULL DEFAULT 0,
-  resolved INTEGER NOT NULL DEFAULT 0, body TEXT NOT NULL, created_at TEXT NOT NULL)`);
-
-const rooms = new Map<string, Set<Socket>>();
-const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-const color = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : "#0070f3");
-
-function comments(room: string) {
-  return db
-    .query("SELECT * FROM collab_comments WHERE page_path = ? ORDER BY created_at LIMIT 250")
-    .all(room)
-    .map((row: any) => ({ ...row, is_verified: !!row.is_verified, resolved: !!row.resolved }));
-}
-
-function peers(room: string) {
-  return [...(rooms.get(room) ?? [])].flatMap((ws) => (ws.data.peer ? [ws.data.peer] : []));
-}
-
-function broadcast(room: string, payload: unknown, except?: Socket) {
-  const frame = JSON.stringify(payload);
-  for (const ws of rooms.get(room) ?? []) if (ws !== except) ws.send(frame);
-}
-
-Bun.serve<{ room: string; peer?: Peer }, never>({
-  port: Number(process.env.PORT ?? 8787),
+Bun.serve<{ url: string }, never>({
+  port: 8787,
   fetch(req, server) {
-    const url = new URL(req.url);
-    const room = url.searchParams.get("path")?.replace(/\/+$/, "") || "/";
-    if (!room.startsWith("/") || room.length > 200) return new Response("invalid_path", { status: 400 });
-    // add an Origin check / auth here before upgrading
-    if (url.pathname === "/ws" && server.upgrade(req, { data: { room } })) return;
+    // check the Origin header and your own session here before upgrading
+    if (new URL(req.url).pathname === "/ws" && server.upgrade(req, { data: { url: req.url } })) return;
     return new Response("Not found", { status: 404 });
   },
   websocket: {
-    open(ws) {
-      if (!rooms.has(ws.data.room)) rooms.set(ws.data.room, new Set());
-      rooms.get(ws.data.room)!.add(ws);
-      ws.send(JSON.stringify({ type: "init", comments: comments(ws.data.room), peers: peers(ws.data.room) }));
-    },
-    message(ws, raw) {
-      if (typeof raw !== "string" || raw.length > 8192) return;
-      let msg: any;
-      try { msg = JSON.parse(raw); } catch { return; }
-      const { room } = ws.data;
-
-      if (msg.type === "join" && msg.peer) {
-        ws.data.peer = {
-          id: str(msg.peer.id, 32) || crypto.randomUUID().slice(0, 8),
-          name: str(msg.peer.name, 80) || "Visitor",
-          avatar: str(msg.peer.avatar, 512).startsWith("https://") ? str(msg.peer.avatar, 512) : null,
-          color: color(msg.peer.color),
-          isVerified: false, // only trust this after checking your own session
-        };
-        broadcast(room, { type: "peers", peers: peers(room) });
-      } else if (msg.type === "cursor" && ws.data.peer && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
-        const { id, ...peer } = ws.data.peer;
-        broadcast(room, {
-          type: "cursor", peerId: id, ...peer,
-          x: Math.min(1, Math.max(0, msg.x)), y: Math.min(100000, Math.max(0, msg.y)),
-          mode: msg.mode === "comment" ? "comment" : "select",
-          hoveredAnchor: str(msg.hoveredAnchor, 120) || null,
-        }, ws);
-      } else if (msg.type === "comment:created" && msg.comment) {
-        const body = str(msg.comment.body, 2001);
-        const anchor = str(msg.comment.anchor_id, 120);
-        if (!body || body.length > 2000 || !anchor) return;
-        const peer = ws.data.peer;
-        const comment = {
-          id: crypto.randomUUID(), page_path: room, anchor_id: anchor,
-          excerpt: str(msg.comment.excerpt, 140), author_name: peer?.name ?? "Visitor",
-          author_avatar: peer?.avatar ?? null, author_color: peer?.color ?? "#0070f3",
-          is_verified: peer?.isVerified ?? false, resolved: false, body,
-          created_at: new Date().toISOString(),
-        };
-        db.query(`INSERT INTO collab_comments VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`).run(
-          comment.id, room, anchor, comment.excerpt, comment.author_name, comment.author_avatar,
-          comment.author_color, comment.is_verified ? 1 : 0, body, comment.created_at,
-        );
-        broadcast(room, { type: "comment:created", comment });
-      } else if (msg.type === "comment:resolve" && str(msg.anchorId, 120)) {
-        const anchorId = str(msg.anchorId, 120);
-        db.query("UPDATE collab_comments SET resolved = ? WHERE page_path = ? AND anchor_id = ?")
-          .run(msg.resolved ? 1 : 0, room, anchorId);
-        broadcast(room, { type: "comment:resolved", anchorId, resolved: !!msg.resolved });
+    async open(ws) {
+      try {
+        if (!(await collab.open(ws, ws.data.url))) ws.close(1008, "invalid_path");
+      } catch (err) {
+        console.error("collab open failed", err); // e.g. the database is unreachable
+        ws.close(1011, "storage_error");
       }
     },
-    close(ws) {
-      rooms.get(ws.data.room)?.delete(ws);
-      broadcast(ws.data.room, { type: "peers", peers: peers(ws.data.room) });
+    async message(ws, data) {
+      await collab.message(ws, String(data)).catch((err) => console.error("collab write failed", err));
     },
+    close: (ws) => collab.close(ws),
   },
 });
-```
-
-```bash
-bun server.ts # listens on ws://localhost:8787 and writes collab.sqlite
 ```
 
 ```tsx
 <CollabToolbar room={pathname} wsUrl="ws://localhost:8787" />
 ```
 
-Rooms live in one process's memory, so run a single instance (or fan out through Redis pub/sub if you need more). In production put it behind TLS (`wss://`), check the `Origin` header and your own session before `server.upgrade`, and only set `isVerified: true` for users your session has verified.
+### Node + `pg` + `ws`
+
+```ts
+import { WebSocketServer } from "ws";
+import pg from "pg";
+import { createCollabServer, postgresStore } from "@ice-lab/collab/server";
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const collab = createCollabServer({
+  store: postgresStore((text, params) => pool.query(text, params).then((r) => r.rows)),
+});
+
+new WebSocketServer({ port: 8787, path: "/ws" }).on("connection", (ws, req) => {
+  collab.open(ws, req.url ?? "/").then(
+    (ok) => ok || ws.close(1008, "invalid_path"),
+    (err) => {
+      console.error("collab open failed", err); // e.g. the database is unreachable
+      ws.close(1011, "storage_error");
+    },
+  );
+  ws.on("message", (data) => collab.message(ws, data.toString()).catch((err) => console.error("collab write failed", err)));
+  ws.on("close", () => collab.close(ws));
+});
+```
+
+Resolved threads leave the page and move to the **Resolved** tab of the comments drawer, so a page can look empty after a restart while its comments are still in the table with `resolved = 1`.
+
+Other databases: implement the five-method `CollabStore` interface (`list`, `insert`, `update`, `move`, `resolve`) and pass it as `store`.
+
+Rooms live in one process's memory, so run a single instance (or fan out through Redis pub/sub if you need more). In production, put it behind TLS (`wss://`), check the `Origin` header and your own session before upgrading, and pass `collab.open(ws, url, { verified: true })` only for users your session has verified: that shows the `brandBadge` on their comments. The `icelab-collab watch` and `list` commands read the bundled Worker's local SQLite, so with your own database, use `onComment` to wake your agent instead.
+
+### Protocol
+
+To write the server yourself in another language: the client opens `${wsUrl}/ws?path=<room>` and expects:
+
+| Direction | Message |
+| :--- | :--- |
+| server → client (on connect) | `{ type: "init", comments, peers }` |
+| client → server | `{ type: "join", peer }` → server broadcasts `{ type: "peers", peers }` to the room |
+| client → server | `{ type: "cursor", x, y, mode, hoveredAnchor }` → server sends `{ type: "cursor", peerId, name, avatar, color, isVerified, x, y, mode, hoveredAnchor }` to everyone else |
+| client → server | `{ type: "comment:created", comment, editToken }` → server saves it with the token and broadcasts `{ type: "comment:created", comment }` |
+| client → server | `{ type: "comment:updated", id, body, editToken }` → if the token matches, server saves and broadcasts `{ type: "comment:updated", id, body }` |
+| client → server | `{ type: "comment:moved", anchorId, nextAnchorId, excerpt? }` → server saves and broadcasts the same message |
+| client → server | `{ type: "comment:resolve", anchorId, resolved }` → server saves and broadcasts `{ type: "comment:resolved", anchorId, resolved }` |
+| client → server | `{ type: "typing", anchorId, typing }` → server broadcasts `{ type: "typing", peerId, name, color, anchorId, typing }` to everyone else |
+
+On disconnect, broadcast `{ type: "peers", peers }` again. [`src/server.ts`](./src/server.ts) is the reference implementation.
 
 ## Coding-agent review workflow
 
