@@ -1,5 +1,9 @@
 # Collab changelog
 
+## 0.4.1
+
+Collab releases now include a public GitHub tag, release notes and links to the public commits. The toolbar, CLI and server are unchanged from 0.4.0.
+
 ## 0.4.0
 
 - The toolbar keeps pending comments, moves and resolutions in memory while disconnected and retries when the connection returns. Reloading the page clears pending writes.
