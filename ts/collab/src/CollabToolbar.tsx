@@ -473,6 +473,7 @@ export function CollabToolbar({
   modeRef.current = mode;
 
   const displayName = identity?.name || (selfId ? guestName(selfId) : "Visitor");
+  const identityVerified = identity?.verified === true;
   const displayNameRef = useRef(displayName);
   displayNameRef.current = displayName;
 
@@ -801,8 +802,9 @@ export function CollabToolbar({
 
     try {
       const saved = window.localStorage.getItem(storageKey);
-      if (saved) setComments(JSON.parse(saved) as CollabComment[]);
-      else setComments([]);
+      const cached = saved ? (JSON.parse(saved) as CollabComment[]) : [];
+      // cached comments may have come from a local room or an older client.
+      setComments(wsUrl ? cached.map((comment) => ({ ...comment, is_verified: false })) : cached);
     } catch {
       setComments([]);
     }
@@ -880,7 +882,7 @@ export function CollabToolbar({
               name: displayNameRef.current,
               avatar: identity?.avatar ?? null,
               color: selfColor,
-              isVerified: Boolean(identity?.verified ?? identity),
+              isVerified: identityVerified,
               x: null,
               y: null,
               mode: modeRef.current,
@@ -1061,7 +1063,8 @@ export function CollabToolbar({
       }
     };
 
-    if (typeof BroadcastChannel !== "undefined") {
+    // server-backed rooms only accept comments and presence from the WebSocket.
+    if (!wsUrl && typeof BroadcastChannel !== "undefined") {
       const bc = new BroadcastChannel(`${storagePrefix}:room:${pagePath}`);
       bcRef.current = bc;
       bc.onmessage = (event) => {
@@ -1076,7 +1079,7 @@ export function CollabToolbar({
           name: displayNameRef.current,
           avatar: identity?.avatar ?? null,
           color: selfColor,
-          isVerified: Boolean(identity?.verified ?? identity),
+          isVerified: identityVerified,
           x: null,
           y: null,
           mode: modeRef.current,
@@ -1145,7 +1148,7 @@ export function CollabToolbar({
         const base = wsUrl.replace(/\/+$/, "");
         ws = new WebSocket(`${base}/ws?path=${encodeURIComponent(pagePath)}`);
       } catch {
-        // the URL itself is unusable, so retrying can't help. BroadcastChannel remains active.
+        // the URL itself is unusable, so retrying can't help.
         setWsStatus("disconnected");
         return;
       }
@@ -1161,7 +1164,7 @@ export function CollabToolbar({
               name: displayNameRef.current,
               avatar: identity?.avatar ?? null,
               color: selfColor,
-              isVerified: Boolean(identity?.verified ?? identity),
+              isVerified: identityVerified,
             },
           }),
         );
@@ -1249,7 +1252,7 @@ export function CollabToolbar({
       wsRef.current = null;
       ws?.close();
     };
-  }, [pagePath, storageKey, storagePrefix, wsUrl, identity, selfColor, selfId, colors]);
+  }, [pagePath, storageKey, storagePrefix, wsUrl, identity, identityVerified, selfColor, selfId, colors]);
 
   const syncing = Boolean(wsUrl) && (wsStatus !== "connected" || pendingCount > 0);
   useEffect(() => {
@@ -1274,7 +1277,7 @@ export function CollabToolbar({
         name: displayNameRef.current,
         avatar: identity?.avatar ?? null,
         color: selfColor,
-        isVerified: Boolean(identity?.verified ?? identity),
+        isVerified: identityVerified,
         x: e.clientX / Math.max(1, window.innerWidth),
         y: e.clientY + window.scrollY,
         mode: modeRef.current,
@@ -1283,7 +1286,7 @@ export function CollabToolbar({
     }
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     return () => window.removeEventListener("pointermove", onPointerMove);
-  }, [broadcastPacket, identity, selfColor]);
+  }, [broadcastPacket, identity, identityVerified, selfColor]);
 
   const openComments = useMemo(() => comments.filter((c) => !c.resolved), [comments]);
   const resolvedComments = useMemo(() => comments.filter((c) => Boolean(c.resolved)), [comments]);
@@ -1589,7 +1592,7 @@ export function CollabToolbar({
       author_avatar: identity?.avatar ?? null,
       author_color: selfColor,
       // with a server, wait for its echo before showing the verified badge.
-      is_verified: wsUrl ? false : Boolean(identity?.verified ?? identity),
+      is_verified: !wsUrl && identityVerified,
       resolved: false,
       body: draft.trim(),
       created_at: new Date().toISOString(),
