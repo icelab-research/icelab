@@ -326,7 +326,7 @@ To write the server yourself in another language: the client opens `${wsUrl}/ws?
 | client → server | `{ type: "comment:created", comment, editToken }` → server saves it with the token and broadcasts `{ type: "comment:created", comment }` |
 | client → server | `{ type: "comment:updated", id, body, editToken }` → if the token matches, server saves and broadcasts `{ type: "comment:updated", id, body }` |
 | client → server | `{ type: "comment:moved", anchorId, nextAnchorId, excerpt? }` → server saves and broadcasts the same message |
-| client → server | `{ type: "comment:resolve", anchorId, resolved }` → server saves and broadcasts `{ type: "comment:resolved", anchorId, resolved }` |
+| client → server | `{ type: "comment:resolve", anchorId, resolved, requestId? }` → if matched, server saves, broadcasts `{ type: "comment:resolved", anchorId, resolved }`, and (when `requestId` is set) replies `{ type: "comment:resolve:ok", anchorId, resolved, requestId }` to the requester; on failure replies `{ type: "comment:resolve:error", anchorId, resolved, reason, requestId? }` (`not_found`, `invalid_anchor`, or `unconfirmed`) without broadcasting |
 | client → server | `{ type: "typing", anchorId, typing }` → server broadcasts `{ type: "typing", peerId, name, color, anchorId, typing }` to everyone else |
 
 Send each `comment:*` broadcast to its author too: the toolbar keeps a write as unsaved until it comes back, and reconnects and retries when it doesn't. On disconnect, broadcast `{ type: "peers", peers }` again. [`src/server.ts`](./src/server.ts) is the reference implementation.
@@ -384,6 +384,16 @@ Paste this prompt into your coding agent after installing `@ice-lab/collab`:
 <!-- END GENERATED: cli-commands -->
 
 The npm package includes the agent instructions at `node_modules/@ice-lab/collab/AGENTS.md`.
+
+## Instinct email notifications
+
+`@ice-lab/collab` has no mail server and sends no email; never configure or assume one. Wire self-notifications on Instinct's side:
+
+1. **Receive events + reconcile downtime** — local dev with the bundled Worker can use `--var COMMENT_WEBHOOK_URL:http://127.0.0.1:8789` and `npx icelab-collab listen --port 8789 --on-comment "./instinct-mail-bridge.sh"`. A deployed Worker needs Instinct's own reachable HTTPS receiver; self-hosted `@ice-lab/collab/server` uses `createCollabServer({ store, onComment })`. Collab does not retry webhooks or `onComment` (and only fires them on new comments). `GET /comments?path=<room>` and built-in `store.list(pagePath)` return only the newest 250 comments total (including resolved), so they cannot prove completeness or absence on rooms with `>= 250` comments. Paginated `WHERE resolved = 0` queries (with a stable `(created_at, id)` cursor) and local `icelab-collab list` (full local SQLite scan, local dev only) recover still-open comments only; to notify on every creation including threads resolved during downtime, read unfiltered durable creation history with a stable cursor or a durable event log. The deployed Worker has no built-in complete history endpoint, so use your own durable full read/export or self-hosted DB/event-log integration when full downtime recovery is required.
+2. **Send minimal mail through Instinct's own servers** — send from a trusted Instinct sender to Instinct's monitored inbox via Instinct's own mail provider, with no secrets. Include minimal identifiers by default (`id`, `page_path`, `anchor_id`) instead of raw customer bodies or private URLs; verify any `page_url` origin against your app domains before opening it.
+3. **Confirm receipt & verify self-mail routing** — check the monitored inbox for the sent `Message-ID` or `comment.id` instead of trusting SMTP `250 OK` alone. Account for provider self-mail filtering (some providers hide or fold `From == To` mail; use a dedicated sender address or inbox rule) and run a synthetic end-to-end inbox check before relying on alerts.
+4. **Deduplicate & separate send retries from unknown receipt** — persist notified `comment.id` and `Message-ID` state to avoid routine duplicates across restarts (at-least-once delivery is still possible around crashes). Retry transient send failures with bounded backoff; when receipt is unknown, re-check the inbox for the same `Message-ID` / `comment.id` before resending.
+5. **Fresh read & confirmed `/server` resolve** — re-read live unresolved state (paginated DB query or local `icelab-collab list`; remember `GET /comments` and `store.list` are capped at the newest 250 total) before acting or resolving. Resolve with `npx icelab-collab resolve <page_path> <anchor_id> --ws <wsUrl>` (or `comment:resolve` + `requestId` waiting for `comment:resolve:ok`) and handle `comment:resolve:error`: `not_found` (confirmed missing/moved), `invalid_anchor` (>120 chars), or `unconfirmed` (legacy `void` `CollabStore.resolve()` when the anchor is absent from a capped `>= 250`-comment `list()` snapshot OR any visible matching row disagrees with the requested state, even below 250 — never infer absence from `unconfirmed`; return `Promise<boolean>` from `CollabStore.resolve()` for exact confirmation).
 
 ## License
 
