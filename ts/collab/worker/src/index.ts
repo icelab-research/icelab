@@ -19,6 +19,7 @@ interface PeerAttachment {
 interface CommentRow {
   id: string;
   page_path: string;
+  page_url: string;
   anchor_id: string;
   excerpt: string;
   author_id: string;
@@ -58,6 +59,19 @@ function safeAvatar(raw: unknown): string | null {
     return url.protocol === "https:" ? url.toString() : null;
   } catch {
     return null;
+  }
+}
+
+/** An http(s) link of at most 500 characters without credentials, or "" when the client sent none or a bad one. */
+function safePageUrl(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500 || /\s/.test(trimmed)) return "";
+  try {
+    const { protocol, username, password } = new URL(trimmed);
+    return (protocol === "https:" || protocol === "http:") && !username && !password ? trimmed : "";
+  } catch {
+    return "";
   }
 }
 
@@ -105,6 +119,7 @@ export class CollabRoom extends DurableObject<Env> {
         CREATE TABLE IF NOT EXISTS collab_comments (
           id TEXT PRIMARY KEY,
           page_path TEXT NOT NULL,
+          page_url TEXT NOT NULL DEFAULT '',
           anchor_id TEXT NOT NULL,
           excerpt TEXT NOT NULL DEFAULT '',
           author_id TEXT NOT NULL DEFAULT '',
@@ -129,6 +144,11 @@ export class CollabRoom extends DurableObject<Env> {
       } catch {
         // column already exists
       }
+      try {
+        this.ctx.storage.sql.exec(`ALTER TABLE collab_comments ADD COLUMN page_url TEXT NOT NULL DEFAULT ''`);
+      } catch {
+        // column already exists
+      }
     });
   }
 
@@ -137,7 +157,7 @@ export class CollabRoom extends DurableObject<Env> {
       .exec<CommentRow>(
         // the newest 250, oldest first, so a busy page still shows new threads.
         `SELECT * FROM (
-           SELECT id, page_path, anchor_id, excerpt, author_id, author_name, author_avatar, author_color, is_verified, resolved, body, created_at
+           SELECT id, page_path, page_url, anchor_id, excerpt, author_id, author_name, author_avatar, author_color, is_verified, resolved, body, created_at
            FROM collab_comments
            ORDER BY created_at DESC
            LIMIT 250
@@ -288,6 +308,7 @@ export class CollabRoom extends DurableObject<Env> {
           ? clientId.toLowerCase()
           : crypto.randomUUID(),
         page_path: pagePath,
+        page_url: safePageUrl(rawComment.page_url),
         anchor_id: anchorId,
         excerpt:
           typeof rawComment.excerpt === "string" ? rawComment.excerpt.trim().slice(0, 140) : "",
@@ -309,10 +330,11 @@ export class CollabRoom extends DurableObject<Env> {
       const editToken =
         typeof msg.editToken === "string" ? msg.editToken.trim().slice(0, 64) : "";
       const insert = this.ctx.storage.sql.exec(
-        `INSERT OR IGNORE INTO collab_comments (id, page_path, anchor_id, excerpt, author_id, edit_token, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+        `INSERT OR IGNORE INTO collab_comments (id, page_path, page_url, anchor_id, excerpt, author_id, edit_token, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         comment.id,
         comment.page_path,
+        comment.page_url,
         comment.anchor_id,
         comment.excerpt,
         comment.author_id,

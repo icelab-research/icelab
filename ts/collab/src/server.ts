@@ -107,7 +107,7 @@ export function sqliteStore(db: string | SqliteDatabase, options: SqlStoreOption
 function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOptions, sqlite: boolean): CollabStore {
   if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(table)) throw new Error(`invalid collab table name: ${table}`);
   const columns =
-    "id, page_path, anchor_id, excerpt, author_id, author_name, author_avatar, author_color, is_verified, resolved, body, created_at";
+    "id, page_path, page_url, anchor_id, excerpt, author_id, author_name, author_avatar, author_color, is_verified, resolved, body, created_at";
   let ready: Promise<unknown> | null = null;
   const run = async (text: string, params: unknown[] = []) => {
     ready ??= (async () => {
@@ -115,6 +115,7 @@ function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOption
         `CREATE TABLE IF NOT EXISTS ${table} (
           id TEXT PRIMARY KEY,
           page_path TEXT NOT NULL,
+          page_url TEXT NOT NULL DEFAULT '',
           anchor_id TEXT NOT NULL,
           excerpt TEXT NOT NULL DEFAULT '',
           author_id TEXT NOT NULL DEFAULT '',
@@ -129,13 +130,23 @@ function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOption
         )`,
         [],
       );
-      // sqlite tables made by the older README sample lack these columns.
-      for (const column of sqlite ? ["author_id", "edit_token"] : []) {
+      // tables from older versions lack these columns: the README's old sqlite sample
+      // had no author_id or edit_token, and 0.2.x had no page_url.
+      for (const column of sqlite ? ["author_id", "edit_token", "page_url"] : ["page_url"]) {
+        // postgres locks the whole table for ALTER even when the column exists, so look first.
+        if (!sqlite) {
+          const found = await query(
+            "SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? AND column_name = ?",
+            [table.toLowerCase(), column],
+          );
+          if (Array.from(found).length > 0) continue;
+        }
         try {
-          await query(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`, []);
+          await query(`ALTER TABLE ${table} ADD COLUMN ${sqlite ? "" : "IF NOT EXISTS "}${column} TEXT NOT NULL DEFAULT ''`, []);
         } catch (err) {
           // only an existing column is fine; anything else (e.g. SQLITE_BUSY) fails setup so it retries.
-          if (!/duplicate column/i.test(String((err as Error)?.message ?? err))) throw err;
+          // postgres says `column ... already exists`.
+          if (!/duplicate column|already exists/i.test(String((err as Error)?.message ?? err))) throw err;
         }
       }
       await query(`CREATE INDEX IF NOT EXISTS ${table}_page_created ON ${table} (page_path, created_at)`, []);
@@ -163,10 +174,10 @@ function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOption
     },
     async insert(c, editToken) {
       const rows = await run(
-        `INSERT INTO ${table} (${columns}, edit_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO ${table} (${columns}, edit_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO NOTHING RETURNING id`,
         [
-          c.id, c.page_path, c.anchor_id, c.excerpt, c.author_id ?? "", c.author_name, c.author_avatar,
+          c.id, c.page_path, c.page_url ?? "", c.anchor_id, c.excerpt, c.author_id ?? "", c.author_name, c.author_avatar,
           c.author_color, c.is_verified ? 1 : 0, c.resolved ? 1 : 0, c.body, c.created_at, editToken,
         ],
       );
@@ -236,6 +247,18 @@ function str(raw: unknown, max: number): string {
 
 function safeColor(raw: unknown): string {
   return typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : "#0070f3";
+}
+
+/** An http(s) link of at most 500 characters without credentials, or "" when the client sent none or a bad one. */
+function safePageUrl(raw: unknown): string {
+  const value = str(raw, 501);
+  if (!value || value.length > 500 || /\s/.test(value)) return "";
+  try {
+    const { protocol, username, password } = new URL(value);
+    return (protocol === "https:" || protocol === "http:") && !username && !password ? value : "";
+  } catch {
+    return "";
+  }
 }
 
 function safeAvatar(raw: unknown): string | null {
@@ -368,6 +391,7 @@ export function createCollabServer(options: CollabServerOptions = {}) {
       const comment: CollabComment = {
         id: clientId || crypto.randomUUID(),
         page_path: room,
+        page_url: safePageUrl(c.page_url),
         anchor_id: anchorId,
         excerpt: str(c.excerpt, 140),
         author_id: peer?.id ?? "",

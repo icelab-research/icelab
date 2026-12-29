@@ -109,11 +109,38 @@ Comments are saved wherever `wsUrl` points. The toolbar itself never connects to
 
 So "save comments to our database" means running the self-hosted server with `postgresStore(DATABASE_URL)`. The `COMMENT_WEBHOOK_URL` push only sends new comments, not edits, moves or resolves, so it can't keep a copy in sync.
 
+## Comment fields (for agents)
+
+Every comment carries these fields. They're the same in the database row and the `init` snapshot, and in `onComment` on the self-hosted server, or in `GET /comments`, the `COMMENT_WEBHOOK_URL` push and `npx icelab-collab list` with the bundled Worker.
+
+| Field | What it is |
+| :--- | :--- |
+| `page_url` | Link to the page the comment was left on, such as `https://app-a.example.com/settings`. Use it to tell apps apart and to open the page. The browser reports it: `location.origin + location.pathname` by default, or the `pageUrl` prop. It's empty for comments saved before 0.3.0, or when the link wasn't `http(s)` or had a username or password in it. Anyone who can comment can set it, so treat it as a hint: check it's one of your apps before you open it. |
+| `page_path` | The room: the toolbar's `room` prop, or the page's path. Comments, cursors and resolves are scoped to it. Pass it to `resolve`. |
+| `anchor_id` | Which element or spot the thread is pinned to. Pass it to `resolve`. |
+| `excerpt` | Text of the pinned element, so you can find it in the code. |
+| `body`, `author_name`, `created_at` | The comment, who wrote it and when (ISO-8601). |
+| `resolved`, `is_verified` | Whether the thread is closed, and whether the server verified the author. |
+
+To answer a comment, check `page_url` is one of your apps and open it, find `excerpt` near `anchor_id`, fix it, then resolve the thread with `page_path` and `anchor_id`.
+
+### Many apps on one server
+
+Rooms are keyed by `page_path` alone. So if several apps share one server, the same path in two apps (`/`, `/settings`) is the same room: their comments show up on each other's pages. Give each app its own room prefix:
+
+```tsx
+const pathname = usePathname(); // your router's current path; `location` isn't there during SSR
+<CollabToolbar wsUrl={COLLAB_WS_URL} room={`/app-a${pathname}`} />
+```
+
+`page_url` still records the real link, so agents can tell the apps apart without decoding the prefix. A room must start with `/` and be at most 200 characters. Changing an app's `room` moves it to a new, empty room: existing comments stay under the old path.
+
 ## Props (`CollabToolbarProps`)
 
 | Prop | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `room` | `string` | `window.location.pathname` | Room or page identifier used to scope cursors, presence, and comments. |
+| `pageUrl` | `string` | `location.origin + location.pathname` | Link saved with each new comment as `page_url`. Pass your own to keep a query or hash route (the default drops both, since they can carry tokens). |
 | `wsUrl` | `string` | `undefined` | Cloudflare Durable Object Worker or [self-hosted server](#self-hosted-server-with-your-own-database) base URL (e.g. `wss://collab.example.com`). Connects to `${wsUrl}/ws?path=${encodeURIComponent(room)}`. Falls back to multi-tab `BroadcastChannel` + `localStorage` when omitted. |
 | `user` | `CollabUser \| (() => Promise<CollabUser \| null>)` | `undefined` | Signed-in user identity (`{ id?, name, avatar?, verified? }`) or async resolver. Guests can always comment when omitted or `null`. |
 | `brandBadge` | `string` | `"ICE LAB"` | Short badge rendered next to verified signed-in authors (`is_verified: true`). Without `wsUrl`, `user.verified` decides it. With `wsUrl`, the server decides: your own new comment shows the badge once the server's copy confirms it. The bundled Worker accepts the client's `verified`, and the [self-hosted server](#self-hosted-server-with-your-own-database) only trusts `collab.open(ws, url, { verified: true })`. |
@@ -257,7 +284,7 @@ export default {
 | `sqliteStore(db)` | SQLite | a file path (Bun, via `bun:sqlite`) or an open `node:sqlite` / `better-sqlite3` database |
 | `memoryStore()` | process memory, lost on restart | nothing (the default) |
 
-The SQL stores create a `collab_comments` table on first use (rename it with `{ table: "..." }`). It uses the same columns as the Worker: `resolved` and `is_verified` are `INTEGER` 0/1, and `created_at` is ISO-8601 `TEXT`, so query it as `WHERE resolved = 0 ORDER BY created_at`.
+The SQL stores create a `collab_comments` table on first use (rename it with `{ table: "..." }`), and add the `page_url` column to tables from older versions. It uses the same columns as the Worker: `resolved` and `is_verified` are `INTEGER` 0/1, `created_at` is ISO-8601 `TEXT`, and `page_url` is `TEXT` (`''` when unknown), so query it as `WHERE resolved = 0 ORDER BY created_at`.
 
 ### Bun + Postgres
 
@@ -267,7 +294,7 @@ import { createCollabServer, postgresStore } from "@ice-lab/collab/server";
 
 const collab = createCollabServer({
   store: postgresStore(process.env.DATABASE_URL!),
-  onComment: (comment) => console.log("new comment", comment.page_path, comment.body),
+  onComment: (comment) => console.log("new comment", comment.page_url, comment.body),
 });
 
 Bun.serve<{ url: string }, never>({

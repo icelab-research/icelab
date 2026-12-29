@@ -258,6 +258,7 @@ function persistComments(storageKey: string, comments: CollabComment[]) {
 
 export function CollabToolbar({
   room,
+  pageUrl,
   wsUrl = "",
   user,
   brandBadge = "ICE LAB",
@@ -834,6 +835,7 @@ export function CollabToolbar({
                     author_avatar: incoming.author_avatar,
                     author_color: incoming.author_color,
                     is_verified: Boolean(incoming.is_verified),
+                    page_url: incoming.page_url ?? c.page_url,
                     created_at: incoming.created_at,
                   }
                 : c,
@@ -1315,6 +1317,7 @@ export function CollabToolbar({
     const newComment: CollabComment = {
       id: crypto.randomUUID(),
       page_path: pagePath,
+      page_url: pageUrl ?? `${window.location.origin}${window.location.pathname}`,
       anchor_id: activeTarget.anchorId,
       excerpt: activeTarget.excerpt,
       author_id: selfIdRef.current || selfId,
