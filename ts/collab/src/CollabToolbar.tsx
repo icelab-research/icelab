@@ -18,6 +18,7 @@ import {
   IconStrike,
   IconX,
 } from "./icons";
+import { LIST_LIMIT, MAX_BODY_LENGTH } from "./protocol";
 import type { CollabComment, CollabPeer, CollabToolbarProps, CollabUser } from "./types";
 
 type TypingPeers = Record<string, { id: string; name: string; color: string; updatedAt: number }>;
@@ -825,7 +826,7 @@ export function CollabToolbar({
           // newest comments, so the server may still have it.
           let next = msg.comments as CollabComment[];
           // A full snapshot may omit older replies with a different resolved state.
-          const capped = next.length >= 250;
+          const capped = next.length >= LIST_LIMIT;
           const movedInto = new Set<string>();
           const kept = pending.filter((m) => {
             const before = next;
@@ -2055,7 +2056,7 @@ export function CollabToolbar({
                               }
                             }}
                             rows={2}
-                            maxLength={2000}
+                            maxLength={MAX_BODY_LENGTH}
                             autoFocus
                             className="ilc-edit-textarea"
                           />
@@ -2148,7 +2149,7 @@ export function CollabToolbar({
                   }
                 }}
                 rows={2}
-                maxLength={2000}
+                maxLength={MAX_BODY_LENGTH}
                 placeholder={activeThread.length > 0 ? "Reply to thread…" : "Start a new thread…"}
                 className="ilc-textarea"
               />

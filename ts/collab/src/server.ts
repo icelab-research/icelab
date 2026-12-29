@@ -1,6 +1,33 @@
 // server-side collab: the bundled worker's websocket protocol for any runtime,
 // with comments saved to your own database through a small store interface.
-import type { CollabComment } from "./types";
+import {
+  addCollabColumnSql,
+  COLLAB_COMMENTS_COLUMNS,
+  COLLAB_COMMENTS_TABLE,
+  createCollabCommentsTableSql,
+  DEFAULT_NAME,
+  LEGACY_POSTGRES_COLUMNS,
+  LEGACY_SQLITE_COLUMNS,
+  LIST_LIMIT,
+  MAX_ANCHOR_LENGTH,
+  MAX_BODY_LENGTH,
+  MAX_COMMENT_ID_LENGTH,
+  MAX_CURSOR_Y,
+  MAX_EDIT_TOKEN_LENGTH,
+  MAX_EXCERPT_LENGTH,
+  MAX_FRAME_BYTES,
+  MAX_NAME_LENGTH,
+  MAX_PEER_ID_LENGTH,
+  safeAvatar,
+  safeColor,
+  safePageUrl,
+  sendResolveReply,
+  str,
+  UUID_RE,
+  validPath,
+  XY_ANCHOR_RE,
+} from "./protocol";
+import type { CollabComment, PeerIdentity, ServerMessage } from "./protocol";
 
 /** Where a self-hosted collab server keeps comments. Every call is scoped to one page path. */
 export interface CollabStore {
@@ -29,8 +56,6 @@ export interface SqlStoreOptions {
   /** Table name (default `"collab_comments"`), created on first use. */
   table?: string;
 }
-
-const LIST_LIMIT = 250;
 
 /** Keeps comments in process memory. Lost on restart; for local development. */
 export function memoryStore(): CollabStore {
@@ -107,35 +132,15 @@ export function sqliteStore(db: string | SqliteDatabase, options: SqlStoreOption
   }, options, true);
 }
 
-function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOptions, sqlite: boolean): CollabStore {
+function sqlStore(query: SqlQuery, { table = COLLAB_COMMENTS_TABLE }: SqlStoreOptions, sqlite: boolean): CollabStore {
   if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(table)) throw new Error(`invalid collab table name: ${table}`);
-  const columns =
-    "id, page_path, page_url, anchor_id, excerpt, author_id, author_name, author_avatar, author_color, is_verified, resolved, body, created_at";
   let ready: Promise<unknown> | null = null;
   const run = async (text: string, params: unknown[] = []) => {
     ready ??= (async () => {
-      await query(
-        `CREATE TABLE IF NOT EXISTS ${table} (
-          id TEXT PRIMARY KEY,
-          page_path TEXT NOT NULL,
-          page_url TEXT NOT NULL DEFAULT '',
-          anchor_id TEXT NOT NULL,
-          excerpt TEXT NOT NULL DEFAULT '',
-          author_id TEXT NOT NULL DEFAULT '',
-          edit_token TEXT NOT NULL DEFAULT '',
-          author_name TEXT NOT NULL,
-          author_avatar TEXT,
-          author_color TEXT NOT NULL DEFAULT '#0070f3',
-          is_verified INTEGER NOT NULL DEFAULT 0,
-          resolved INTEGER NOT NULL DEFAULT 0,
-          body TEXT NOT NULL,
-          created_at TEXT NOT NULL
-        )`,
-        [],
-      );
+      await query(createCollabCommentsTableSql(table), []);
       // tables from older versions lack these columns: the README's old sqlite sample
       // had no author_id or edit_token, and 0.2.x had no page_url.
-      for (const column of sqlite ? ["author_id", "edit_token", "page_url"] : ["page_url"]) {
+      for (const column of sqlite ? LEGACY_SQLITE_COLUMNS : LEGACY_POSTGRES_COLUMNS) {
         // postgres locks the whole table for ALTER even when the column exists, so look first.
         if (!sqlite) {
           const found = await query(
@@ -145,7 +150,7 @@ function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOption
           if (Array.from(found).length > 0) continue;
         }
         try {
-          await query(`ALTER TABLE ${table} ADD COLUMN ${sqlite ? "" : "IF NOT EXISTS "}${column} TEXT NOT NULL DEFAULT ''`, []);
+          await query(addCollabColumnSql(table, column, { ifNotExists: !sqlite }), []);
         } catch (err) {
           // only an existing column is fine; anything else (e.g. SQLITE_BUSY) fails setup so it retries.
           // postgres says `column ... already exists`.
@@ -165,7 +170,7 @@ function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOption
     async list(pagePath) {
       const rows = await run(
         `SELECT * FROM (
-           SELECT ${columns} FROM ${table} WHERE page_path = ? ORDER BY created_at DESC LIMIT ${LIST_LIMIT}
+           SELECT ${COLLAB_COMMENTS_COLUMNS} FROM ${table} WHERE page_path = ? ORDER BY created_at DESC LIMIT ${LIST_LIMIT}
          ) recent ORDER BY created_at ASC`,
         [pagePath],
       );
@@ -177,7 +182,7 @@ function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOption
     },
     async insert(c, editToken) {
       const rows = await run(
-        `INSERT INTO ${table} (${columns}, edit_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO ${table} (${COLLAB_COMMENTS_COLUMNS}, edit_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO NOTHING RETURNING id`,
         [
           c.id, c.page_path, c.page_url ?? "", c.anchor_id, c.excerpt, c.author_id ?? "", c.author_name, c.author_avatar,
@@ -222,57 +227,12 @@ export interface CollabServerOptions {
   onComment?: (comment: CollabComment) => void | Promise<void>;
 }
 
-interface Peer {
-  id: string;
-  name: string;
-  avatar: string | null;
-  color: string;
-  isVerified: boolean;
-}
-
 interface Connection {
   room: string;
   verified: boolean;
-  peer: Peer | null;
+  peer: PeerIdentity | null;
   /** false until the socket has its `init` snapshot, so no live frame can arrive before it. */
   ready: boolean;
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function validPath(raw: string | null): string | null {
-  const trimmed = raw?.trim() ?? "";
-  if (!trimmed.startsWith("/") || trimmed.length > 200 || /[\s<>"]/.test(trimmed)) return null;
-  return trimmed.replace(/\/+$/, "") || "/";
-}
-
-function str(raw: unknown, max: number): string {
-  return typeof raw === "string" ? raw.trim().slice(0, max) : "";
-}
-
-function safeColor(raw: unknown): string {
-  return typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : "#0070f3";
-}
-
-/** An http(s) link of at most 500 characters without credentials, or "" when the client sent none or a bad one. */
-function safePageUrl(raw: unknown): string {
-  const value = str(raw, 501);
-  if (!value || value.length > 500 || /\s/.test(value)) return "";
-  try {
-    const { protocol, username, password } = new URL(value);
-    return (protocol === "https:" || protocol === "http:") && !username && !password ? value : "";
-  } catch {
-    return "";
-  }
-}
-
-function safeAvatar(raw: unknown): string | null {
-  const value = str(raw, 512);
-  try {
-    return value && new URL(value).protocol === "https:" ? value : null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -295,7 +255,7 @@ export function createCollabServer(options: CollabServerOptions = {}) {
 
   const inRoom = (room: string) => [...connections].filter(([, c]) => c.room === room);
   const peers = (room: string) => inRoom(room).flatMap(([, c]) => (c.peer ? [c.peer] : []));
-  const broadcast = (room: string, payload: unknown, except?: CollabSocket) => {
+  const broadcast = (room: string, payload: ServerMessage, except?: CollabSocket) => {
     const frame = JSON.stringify(payload);
     for (const [socket, conn] of inRoom(room)) {
       if (socket === except || !conn.ready) continue;
@@ -329,7 +289,7 @@ export function createCollabServer(options: CollabServerOptions = {}) {
 
     async message(socket: CollabSocket, raw: string): Promise<void> {
       const conn = connections.get(socket);
-      if (!conn || typeof raw !== "string" || raw.length > 8192) return;
+      if (!conn || typeof raw !== "string" || raw.length > MAX_FRAME_BYTES) return;
       let msg: Record<string, unknown>;
       try {
         msg = JSON.parse(raw) as Record<string, unknown>;
@@ -341,8 +301,8 @@ export function createCollabServer(options: CollabServerOptions = {}) {
       if (msg.type === "join" && msg.peer && typeof msg.peer === "object") {
         const p = msg.peer as Record<string, unknown>;
         conn.peer = {
-          id: str(p.id, 32) || crypto.randomUUID().slice(0, 8),
-          name: str(p.name, 80) || "Visitor",
+          id: str(p.id, MAX_PEER_ID_LENGTH) || crypto.randomUUID().slice(0, 8),
+          name: str(p.name, MAX_NAME_LENGTH) || DEFAULT_NAME,
           avatar: safeAvatar(p.avatar),
           color: safeColor(p.color),
           isVerified: conn.verified,
@@ -359,14 +319,14 @@ export function createCollabServer(options: CollabServerOptions = {}) {
             peerId: id,
             ...peer,
             x: Math.min(1, Math.max(0, msg.x)),
-            y: Math.min(100000, Math.max(0, msg.y)),
+            y: Math.min(MAX_CURSOR_Y, Math.max(0, msg.y)),
             mode: msg.mode === "comment" ? "comment" : "select",
-            hoveredAnchor: str(msg.hoveredAnchor, 120) || null,
+            hoveredAnchor: str(msg.hoveredAnchor, MAX_ANCHOR_LENGTH) || null,
           },
           socket,
         );
       } else if (msg.type === "typing" && conn.peer) {
-        const anchorId = str(msg.anchorId, 120);
+        const anchorId = str(msg.anchorId, MAX_ANCHOR_LENGTH);
         if (!anchorId) return;
         const { id, name, color } = conn.peer;
         broadcast(room, { type: "typing", peerId: id, name, color, anchorId, typing: Boolean(msg.typing) }, socket);
@@ -387,25 +347,25 @@ export function createCollabServer(options: CollabServerOptions = {}) {
   async function applyComment(
     socket: CollabSocket,
     conn: Connection,
-    peer: Peer | null,
+    peer: PeerIdentity | null,
     msg: Record<string, unknown>,
   ): Promise<void> {
     const { room } = conn;
     if (msg.type === "comment:created" && msg.comment && typeof msg.comment === "object") {
       const c = msg.comment as Record<string, unknown>;
-      const anchorId = str(c.anchor_id, 120);
+      const anchorId = str(c.anchor_id, MAX_ANCHOR_LENGTH);
       const body = typeof c.body === "string" ? c.body.trim() : "";
-      if (!anchorId || !body || body.length > 2000) return;
+      if (!anchorId || !body || body.length > MAX_BODY_LENGTH) return;
       // keep the author's own id so their tabs drop the echo as a duplicate.
-      const clientId = typeof c.id === "string" && UUID.test(c.id) ? c.id.toLowerCase() : "";
+      const clientId = typeof c.id === "string" && UUID_RE.test(c.id) ? c.id.toLowerCase() : "";
       const comment: CollabComment = {
         id: clientId || crypto.randomUUID(),
         page_path: room,
         page_url: safePageUrl(c.page_url),
         anchor_id: anchorId,
-        excerpt: str(c.excerpt, 140),
+        excerpt: str(c.excerpt, MAX_EXCERPT_LENGTH),
         author_id: peer?.id ?? "",
-        author_name: peer?.name ?? (str(c.author_name, 80) || "Visitor"),
+        author_name: peer?.name ?? (str(c.author_name, MAX_NAME_LENGTH) || DEFAULT_NAME),
         author_avatar: peer?.avatar ?? null,
         author_color: peer?.color ?? safeColor(c.author_color),
         is_verified: conn.verified,
@@ -413,7 +373,7 @@ export function createCollabServer(options: CollabServerOptions = {}) {
         body,
         created_at: new Date().toISOString(),
       };
-      if (!(await store.insert(comment, str(msg.editToken, 64)))) return;
+      if (!(await store.insert(comment, str(msg.editToken, MAX_EDIT_TOKEN_LENGTH)))) return;
       broadcast(room, { type: "comment:created", comment });
       if (options.onComment) {
         Promise.resolve()
@@ -421,39 +381,26 @@ export function createCollabServer(options: CollabServerOptions = {}) {
           .catch(() => {});
       }
     } else if (msg.type === "comment:updated") {
-      const id = str(msg.id, 64);
+      const id = str(msg.id, MAX_COMMENT_ID_LENGTH);
       const body = typeof msg.body === "string" ? msg.body.trim() : "";
-      const editToken = str(msg.editToken, 64);
-      if (!id || !body || body.length > 2000 || !editToken) return;
+      const editToken = str(msg.editToken, MAX_EDIT_TOKEN_LENGTH);
+      if (!id || !body || body.length > MAX_BODY_LENGTH || !editToken) return;
       if (await store.update(room, id, body, editToken)) broadcast(room, { type: "comment:updated", id, body });
     } else if (msg.type === "comment:moved") {
-      const anchorId = str(msg.anchorId, 120);
-      const nextAnchorId = str(msg.nextAnchorId, 120);
-      const excerpt = typeof msg.excerpt === "string" ? msg.excerpt.trim().slice(0, 140) : null;
+      const anchorId = str(msg.anchorId, MAX_ANCHOR_LENGTH);
+      const nextAnchorId = str(msg.nextAnchorId, MAX_ANCHOR_LENGTH);
+      const excerpt = typeof msg.excerpt === "string" ? str(msg.excerpt, MAX_EXCERPT_LENGTH) : null;
       if (!anchorId || !nextAnchorId || anchorId === nextAnchorId) return;
-      if (!/^xy:\d+(?:\.\d+)?:\d+(?:\.\d+)?$/.test(nextAnchorId)) return;
+      if (!XY_ANCHOR_RE.test(nextAnchorId)) return;
       if (await store.move(room, anchorId, nextAnchorId, excerpt)) {
         broadcast(room, { type: "comment:moved", anchorId, nextAnchorId, ...(excerpt !== null ? { excerpt } : {}) });
       }
     } else if (msg.type === "comment:resolve") {
       const rawAnchorId = typeof msg.anchorId === "string" ? msg.anchorId.trim() : "";
-      const requestId = str(msg.requestId, 64);
       const resolved = Boolean(msg.resolved);
       if (!rawAnchorId) return;
-      if (rawAnchorId.length > 120) {
-        try {
-          socket.send(
-            JSON.stringify({
-              type: "comment:resolve:error",
-              anchorId: rawAnchorId,
-              resolved,
-              reason: "invalid_anchor",
-              ...(requestId ? { requestId } : {}),
-            }),
-          );
-        } catch {
-          // socket closed
-        }
+      if (rawAnchorId.length > MAX_ANCHOR_LENGTH) {
+        sendResolveReply(socket, rawAnchorId, resolved, msg.requestId, "invalid_anchor");
         return;
       }
       const anchorId = rawAnchorId;
@@ -469,29 +416,11 @@ export function createCollabServer(options: CollabServerOptions = {}) {
         }
       }
       if (!matched) {
-        try {
-          socket.send(
-            JSON.stringify({
-              type: "comment:resolve:error",
-              anchorId,
-              resolved,
-              reason: matched === false ? "not_found" : "unconfirmed",
-              ...(requestId ? { requestId } : {}),
-            }),
-          );
-        } catch {
-          // socket closed
-        }
+        sendResolveReply(socket, anchorId, resolved, msg.requestId, matched === false ? "not_found" : "unconfirmed");
         return;
       }
       broadcast(room, { type: "comment:resolved", anchorId, resolved });
-      if (requestId) {
-        try {
-          socket.send(JSON.stringify({ type: "comment:resolve:ok", anchorId, resolved, requestId }));
-        } catch {
-          // socket closed
-        }
-      }
+      sendResolveReply(socket, anchorId, resolved, msg.requestId);
     }
   }
 }

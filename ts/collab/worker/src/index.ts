@@ -1,4 +1,32 @@
 import { DurableObject } from "cloudflare:workers";
+import {
+  addCollabColumnSql,
+  COLLAB_COMMENTS_COLUMNS,
+  COLLAB_COMMENTS_TABLE,
+  createCollabCommentsTableSql,
+  DEFAULT_NAME,
+  LEGACY_SQLITE_COLUMNS,
+  LIST_LIMIT,
+  MAX_ANCHOR_LENGTH,
+  MAX_BODY_LENGTH,
+  MAX_COMMENT_ID_LENGTH,
+  MAX_CURSOR_Y,
+  MAX_EDIT_TOKEN_LENGTH,
+  MAX_EXCERPT_LENGTH,
+  MAX_FRAME_BYTES,
+  MAX_NAME_LENGTH,
+  MAX_PEER_ID_LENGTH,
+  safeAvatar,
+  safeColor,
+  safePageUrl,
+  safeWebhookUrl,
+  sendResolveReply,
+  str,
+  UUID_RE,
+  validPath,
+  XY_ANCHOR_RE,
+} from "../../src/protocol";
+import type { CollabComment, PeerIdentity, ServerMessage } from "../../src/protocol";
 
 interface Env {
   COLLAB_ROOM: DurableObjectNamespace<CollabRoom>;
@@ -8,29 +36,8 @@ interface Env {
   COMMENT_WEBHOOK_URL?: string;
 }
 
-interface PeerAttachment {
-  id: string;
-  name: string;
-  avatar: string | null;
-  color: string;
-  isVerified: boolean;
-}
-
-interface CommentRow {
-  id: string;
-  page_path: string;
-  page_url: string;
-  anchor_id: string;
-  excerpt: string;
-  author_id: string;
-  author_name: string;
-  author_avatar: string | null;
-  author_color: string;
-  is_verified: number;
-  resolved: number;
-  body: string;
-  created_at: string;
-}
+/** A stored comment: sqlite keeps the flags as 0 or 1. */
+type CommentRow = Omit<CollabComment, "is_verified" | "resolved"> & { is_verified: number; resolved: number };
 
 const DEFAULT_ORIGINS = [
   "https://docs.icelab.sh",
@@ -40,57 +47,6 @@ const DEFAULT_ORIGINS = [
   "http://localhost:3001",
   "http://localhost:3002",
 ];
-
-function validPath(raw: string | null): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.length > 200 || /[\s<>"]/.test(trimmed)) {
-    return null;
-  }
-  return trimmed.replace(/\/+$/, "") || "/";
-}
-
-function safeAvatar(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 512) return null;
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === "https:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
-/** An http(s) link of at most 500 characters without credentials, or "" when the client sent none or a bad one. */
-function safePageUrl(raw: unknown): string {
-  if (typeof raw !== "string") return "";
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 500 || /\s/.test(trimmed)) return "";
-  try {
-    const { protocol, username, password } = new URL(trimmed);
-    return (protocol === "https:" || protocol === "http:") && !username && !password ? trimmed : "";
-  } catch {
-    return "";
-  }
-}
-
-function safeWebhookUrl(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 512) return null;
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
-  } catch {
-    return null;
-  }
-}
-
-function safeColor(raw: unknown): string {
-  if (typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
-  return "#0070f3";
-}
 
 function corsHeaders(origin: string | null, env: Env): Record<string, string> {
   const configured = env.ALLOWED_ORIGINS
@@ -122,38 +78,15 @@ export class CollabRoom extends DurableObject<Env> {
     super(ctx, env);
     this.ctx.blockConcurrencyWhile(async () => {
       this.ctx.storage.sql.exec(`
-        CREATE TABLE IF NOT EXISTS collab_comments (
-          id TEXT PRIMARY KEY,
-          page_path TEXT NOT NULL,
-          page_url TEXT NOT NULL DEFAULT '',
-          anchor_id TEXT NOT NULL,
-          excerpt TEXT NOT NULL DEFAULT '',
-          author_id TEXT NOT NULL DEFAULT '',
-          edit_token TEXT NOT NULL DEFAULT '',
-          author_name TEXT NOT NULL,
-          author_avatar TEXT,
-          author_color TEXT NOT NULL DEFAULT '#0070f3',
-          is_verified INTEGER NOT NULL DEFAULT 0,
-          resolved INTEGER NOT NULL DEFAULT 0,
-          body TEXT NOT NULL,
-          created_at TEXT NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_collab_comments_created ON collab_comments (created_at ASC);
+        ${createCollabCommentsTableSql()};
+        CREATE INDEX IF NOT EXISTS idx_collab_comments_created ON ${COLLAB_COMMENTS_TABLE} (created_at ASC);
       `);
-      try {
-        this.ctx.storage.sql.exec(`ALTER TABLE collab_comments ADD COLUMN author_id TEXT NOT NULL DEFAULT ''`);
-      } catch {
-        // column already exists
-      }
-      try {
-        this.ctx.storage.sql.exec(`ALTER TABLE collab_comments ADD COLUMN edit_token TEXT NOT NULL DEFAULT ''`);
-      } catch {
-        // column already exists
-      }
-      try {
-        this.ctx.storage.sql.exec(`ALTER TABLE collab_comments ADD COLUMN page_url TEXT NOT NULL DEFAULT ''`);
-      } catch {
-        // column already exists
+      for (const column of LEGACY_SQLITE_COLUMNS) {
+        try {
+          this.ctx.storage.sql.exec(addCollabColumnSql(COLLAB_COMMENTS_TABLE, column));
+        } catch {
+          // column already exists
+        }
       }
       this.room = await this.ctx.storage.get<string>("room");
     });
@@ -164,10 +97,10 @@ export class CollabRoom extends DurableObject<Env> {
       .exec<CommentRow>(
         // the newest 250, oldest first, so a busy page still shows new threads.
         `SELECT * FROM (
-           SELECT id, page_path, page_url, anchor_id, excerpt, author_id, author_name, author_avatar, author_color, is_verified, resolved, body, created_at
-           FROM collab_comments
+           SELECT ${COLLAB_COMMENTS_COLUMNS}
+           FROM ${COLLAB_COMMENTS_TABLE}
            ORDER BY created_at DESC
-           LIMIT 250
+           LIMIT ${LIST_LIMIT}
          ) ORDER BY created_at ASC`,
       )
       .toArray();
@@ -178,16 +111,16 @@ export class CollabRoom extends DurableObject<Env> {
     }));
   }
 
-  private listPeers(): PeerAttachment[] {
-    const peers: PeerAttachment[] = [];
+  private listPeers(): PeerIdentity[] {
+    const peers: PeerIdentity[] = [];
     for (const sock of this.ctx.getWebSockets()) {
-      const meta = sock.deserializeAttachment() as PeerAttachment | null;
+      const meta = sock.deserializeAttachment() as PeerIdentity | null;
       if (meta?.id) peers.push(meta);
     }
     return peers;
   }
 
-  private broadcast(payload: unknown, exclude?: WebSocket) {
+  private broadcast(payload: ServerMessage, exclude?: WebSocket) {
     const encoded = JSON.stringify(payload);
     for (const sock of this.ctx.getWebSockets()) {
       if (sock === exclude) continue;
@@ -242,7 +175,7 @@ export class CollabRoom extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    if (typeof raw !== "string" || raw.length > 8192) return;
+    if (typeof raw !== "string" || raw.length > MAX_FRAME_BYTES) return;
     let msg: Record<string, unknown>;
     try {
       msg = JSON.parse(raw) as Record<string, unknown>;
@@ -252,10 +185,10 @@ export class CollabRoom extends DurableObject<Env> {
 
     if (msg.type === "join" && msg.peer && typeof msg.peer === "object") {
       const rawPeer = msg.peer as Record<string, unknown>;
-      const attachment: PeerAttachment = {
-        id: String(rawPeer.id || crypto.randomUUID().slice(0, 8)).slice(0, 32),
-        name: String(rawPeer.name || "Visitor").trim().slice(0, 80) || "Visitor",
-        avatar: safeAvatar(rawPeer.avatar),
+      const attachment: PeerIdentity = {
+        id: String(rawPeer.id || crypto.randomUUID().slice(0, 8)).slice(0, MAX_PEER_ID_LENGTH),
+        name: String(rawPeer.name || DEFAULT_NAME).trim().slice(0, MAX_NAME_LENGTH) || DEFAULT_NAME,
+        avatar: safeAvatar(rawPeer.avatar, { normalize: true }),
         color: safeColor(rawPeer.color),
         isVerified: Boolean(rawPeer.isVerified),
       };
@@ -265,19 +198,19 @@ export class CollabRoom extends DurableObject<Env> {
     }
 
     if (msg.type === "cursor") {
-      const meta = ws.deserializeAttachment() as PeerAttachment | null;
+      const meta = ws.deserializeAttachment() as PeerIdentity | null;
       const x =
         typeof msg.x === "number" && Number.isFinite(msg.x) ? Math.min(1, Math.max(0, msg.x)) : null;
       const y =
         typeof msg.y === "number" && Number.isFinite(msg.y)
-          ? Math.min(100000, Math.max(0, msg.y))
+          ? Math.min(MAX_CURSOR_Y, Math.max(0, msg.y))
           : null;
       if (x === null || y === null) return;
       this.broadcast(
         {
           type: "cursor",
-          peerId: meta?.id || String(msg.peerId || "").slice(0, 32),
-          name: meta?.name || String(msg.name || "Visitor").slice(0, 80),
+          peerId: meta?.id || String(msg.peerId || "").slice(0, MAX_PEER_ID_LENGTH),
+          name: meta?.name || String(msg.name || DEFAULT_NAME).slice(0, MAX_NAME_LENGTH),
           avatar: meta?.avatar ?? null,
           color: meta?.color || safeColor(msg.color),
           isVerified: Boolean(meta?.isVerified),
@@ -285,7 +218,7 @@ export class CollabRoom extends DurableObject<Env> {
           y,
           mode: msg.mode === "comment" ? "comment" : "select",
           hoveredAnchor:
-            typeof msg.hoveredAnchor === "string" ? msg.hoveredAnchor.slice(0, 120) : null,
+            typeof msg.hoveredAnchor === "string" ? msg.hoveredAnchor.slice(0, MAX_ANCHOR_LENGTH) : null,
         },
         ws,
       );
@@ -293,14 +226,14 @@ export class CollabRoom extends DurableObject<Env> {
     }
 
     if (msg.type === "typing" && typeof msg.anchorId === "string") {
-      const anchorId = msg.anchorId.trim().slice(0, 120);
+      const anchorId = str(msg.anchorId, MAX_ANCHOR_LENGTH);
       if (!anchorId) return;
-      const meta = ws.deserializeAttachment() as PeerAttachment | null;
+      const meta = ws.deserializeAttachment() as PeerIdentity | null;
       this.broadcast(
         {
           type: "typing",
-          peerId: meta?.id || String(msg.peerId || "").slice(0, 32),
-          name: meta?.name || String(msg.name || "Visitor").trim().slice(0, 80) || "Visitor",
+          peerId: meta?.id || String(msg.peerId || "").slice(0, MAX_PEER_ID_LENGTH),
+          name: meta?.name || String(msg.name || DEFAULT_NAME).trim().slice(0, MAX_NAME_LENGTH) || DEFAULT_NAME,
           color: meta?.color || safeColor(msg.color),
           anchorId,
           typing: Boolean(msg.typing),
@@ -312,10 +245,9 @@ export class CollabRoom extends DurableObject<Env> {
 
     if (msg.type === "comment:created" && msg.comment && typeof msg.comment === "object") {
       const rawComment = msg.comment as Record<string, unknown>;
-      const anchorId =
-        typeof rawComment.anchor_id === "string" ? rawComment.anchor_id.trim().slice(0, 120) : "";
+      const anchorId = str(rawComment.anchor_id, MAX_ANCHOR_LENGTH);
       const body = typeof rawComment.body === "string" ? rawComment.body.trim() : "";
-      if (!anchorId || !body || body.length > 2000) return;
+      if (!anchorId || !body || body.length > MAX_BODY_LENGTH) return;
 
       // sockets accepted before the room was persisted can recover it from the object name.
       const room = this.room ?? validPath(this.ctx.id.name ?? null);
@@ -324,26 +256,18 @@ export class CollabRoom extends DurableObject<Env> {
         return;
       }
 
-      const meta = ws.deserializeAttachment() as PeerAttachment | null;
+      const meta = ws.deserializeAttachment() as PeerIdentity | null;
       // keep the author's own id so their tabs drop the echo as a duplicate.
       const clientId = typeof rawComment.id === "string" ? rawComment.id : "";
-      const comment = {
-        id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientId)
-          ? clientId.toLowerCase()
-          : crypto.randomUUID(),
+      const comment: CollabComment & { page_url: string; author_id: string } = {
+        id: UUID_RE.test(clientId) ? clientId.toLowerCase() : crypto.randomUUID(),
         page_path: room,
         page_url: safePageUrl(rawComment.page_url),
         anchor_id: anchorId,
-        excerpt:
-          typeof rawComment.excerpt === "string" ? rawComment.excerpt.trim().slice(0, 140) : "",
+        excerpt: str(rawComment.excerpt, MAX_EXCERPT_LENGTH),
         author_id: meta?.id || "",
-        author_name:
-          meta?.name ||
-          (typeof rawComment.author_name === "string"
-            ? rawComment.author_name.trim().slice(0, 80)
-            : "") ||
-          "Visitor",
-        author_avatar: meta?.avatar ?? safeAvatar(rawComment.author_avatar),
+        author_name: meta?.name || str(rawComment.author_name, MAX_NAME_LENGTH) || DEFAULT_NAME,
+        author_avatar: meta?.avatar ?? safeAvatar(rawComment.author_avatar, { normalize: true }),
         author_color: meta?.color || safeColor(rawComment.author_color),
         is_verified: Boolean(meta?.isVerified || rawComment.is_verified),
         resolved: false,
@@ -351,10 +275,9 @@ export class CollabRoom extends DurableObject<Env> {
         created_at: new Date().toISOString(),
       };
 
-      const editToken =
-        typeof msg.editToken === "string" ? msg.editToken.trim().slice(0, 64) : "";
+      const editToken = str(msg.editToken, MAX_EDIT_TOKEN_LENGTH);
       const insert = this.ctx.storage.sql.exec(
-        `INSERT OR IGNORE INTO collab_comments (id, page_path, page_url, anchor_id, excerpt, author_id, edit_token, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
+        `INSERT OR IGNORE INTO ${COLLAB_COMMENTS_TABLE} (id, page_path, page_url, anchor_id, excerpt, author_id, edit_token, author_name, author_avatar, author_color, is_verified, resolved, body, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
         comment.id,
         comment.page_path,
@@ -388,12 +311,12 @@ export class CollabRoom extends DurableObject<Env> {
     }
 
     if (msg.type === "comment:updated" && typeof msg.id === "string" && typeof msg.body === "string") {
-      const id = msg.id.trim().slice(0, 64);
+      const id = str(msg.id, MAX_COMMENT_ID_LENGTH);
       const body = msg.body.trim();
-      const editToken = typeof msg.editToken === "string" ? msg.editToken.trim().slice(0, 64) : "";
-      if (!id || !body || body.length > 2000 || !editToken) return;
+      const editToken = str(msg.editToken, MAX_EDIT_TOKEN_LENGTH);
+      if (!id || !body || body.length > MAX_BODY_LENGTH || !editToken) return;
       const updated = this.ctx.storage.sql.exec(
-        `UPDATE collab_comments SET body = ? WHERE id = ? AND edit_token != '' AND edit_token = ?`,
+        `UPDATE ${COLLAB_COMMENTS_TABLE} SET body = ? WHERE id = ? AND edit_token != '' AND edit_token = ?`,
         body,
         id,
         editToken,
@@ -408,22 +331,22 @@ export class CollabRoom extends DurableObject<Env> {
       typeof msg.anchorId === "string" &&
       typeof msg.nextAnchorId === "string"
     ) {
-      const anchorId = msg.anchorId.trim().slice(0, 120);
-      const nextAnchorId = msg.nextAnchorId.trim().slice(0, 120);
+      const anchorId = str(msg.anchorId, MAX_ANCHOR_LENGTH);
+      const nextAnchorId = str(msg.nextAnchorId, MAX_ANCHOR_LENGTH);
       const excerpt =
-        typeof msg.excerpt === "string" ? msg.excerpt.trim().slice(0, 140) : null;
+        typeof msg.excerpt === "string" ? str(msg.excerpt, MAX_EXCERPT_LENGTH) : null;
       if (!anchorId || !nextAnchorId || anchorId === nextAnchorId) return;
-      if (!/^xy:\d+(?:\.\d+)?:\d+(?:\.\d+)?$/.test(nextAnchorId)) return;
+      if (!XY_ANCHOR_RE.test(nextAnchorId)) return;
       const updated =
         excerpt !== null
           ? this.ctx.storage.sql.exec(
-              `UPDATE collab_comments SET anchor_id = ?, excerpt = ? WHERE anchor_id = ?`,
+              `UPDATE ${COLLAB_COMMENTS_TABLE} SET anchor_id = ?, excerpt = ? WHERE anchor_id = ?`,
               nextAnchorId,
               excerpt,
               anchorId,
             )
           : this.ctx.storage.sql.exec(
-              `UPDATE collab_comments SET anchor_id = ? WHERE anchor_id = ?`,
+              `UPDATE ${COLLAB_COMMENTS_TABLE} SET anchor_id = ? WHERE anchor_id = ?`,
               nextAnchorId,
               anchorId,
             );
@@ -440,54 +363,23 @@ export class CollabRoom extends DurableObject<Env> {
     if (msg.type === "comment:resolve" && typeof msg.anchorId === "string") {
       const rawAnchorId = msg.anchorId.trim();
       const resolved = Boolean(msg.resolved);
-      const requestId = typeof msg.requestId === "string" ? msg.requestId.trim().slice(0, 64) : "";
       if (!rawAnchorId) return;
-      if (rawAnchorId.length > 120) {
-        try {
-          ws.send(
-            JSON.stringify({
-              type: "comment:resolve:error",
-              anchorId: rawAnchorId,
-              resolved,
-              reason: "invalid_anchor",
-              ...(requestId ? { requestId } : {}),
-            }),
-          );
-        } catch {
-          // socket closed
-        }
+      if (rawAnchorId.length > MAX_ANCHOR_LENGTH) {
+        sendResolveReply(ws, rawAnchorId, resolved, msg.requestId, "invalid_anchor");
         return;
       }
       const anchorId = rawAnchorId;
       const updated = this.ctx.storage.sql.exec(
-        `UPDATE collab_comments SET resolved = ? WHERE anchor_id = ?`,
+        `UPDATE ${COLLAB_COMMENTS_TABLE} SET resolved = ? WHERE anchor_id = ?`,
         resolved ? 1 : 0,
         anchorId,
       );
       if (updated.rowsWritten === 0) {
-        try {
-          ws.send(
-            JSON.stringify({
-              type: "comment:resolve:error",
-              anchorId,
-              resolved,
-              reason: "not_found",
-              ...(requestId ? { requestId } : {}),
-            }),
-          );
-        } catch {
-          // socket closed
-        }
+        sendResolveReply(ws, anchorId, resolved, msg.requestId, "not_found");
         return;
       }
       this.broadcast({ type: "comment:resolved", anchorId, resolved });
-      if (requestId) {
-        try {
-          ws.send(JSON.stringify({ type: "comment:resolve:ok", anchorId, resolved, requestId }));
-        } catch {
-          // socket closed
-        }
-      }
+      sendResolveReply(ws, anchorId, resolved, msg.requestId);
     }
   }
 

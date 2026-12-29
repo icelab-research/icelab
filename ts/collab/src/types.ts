@@ -1,25 +1,10 @@
+export type { CollabComment } from "./protocol";
+
 export interface CollabUser {
   id?: string;
   name: string;
   avatar?: string | null;
   verified?: boolean;
-}
-
-export interface CollabComment {
-  id: string;
-  page_path: string;
-  /** Full URL of the page (origin + path) the comment was left on, as the browser reported it. Empty for older comments. */
-  page_url?: string;
-  anchor_id: string;
-  excerpt: string;
-  author_id?: string;
-  author_name: string;
-  author_avatar: string | null;
-  author_color: string;
-  is_verified: boolean;
-  resolved?: boolean;
-  body: string;
-  created_at: string;
 }
 
 export interface CollabPeer {

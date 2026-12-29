@@ -190,11 +190,12 @@ Then pass the deployed Worker URL (`wss://<worker-name>.<subdomain>.workers.dev`
 
 ### Option B: Copy into your own Cloudflare Worker project
 
-1. Copy the bundled Worker source from `@ice-lab/collab`:
+1. Copy the bundled Worker source from `@ice-lab/collab`. Keep both paths, because the Worker imports `../../src/protocol`:
 
 ```bash
-mkdir -p src
-cp node_modules/@ice-lab/collab/worker/src/index.ts src/index.ts
+mkdir -p src worker/src
+cp node_modules/@ice-lab/collab/src/protocol.ts src/protocol.ts
+cp node_modules/@ice-lab/collab/worker/src/index.ts worker/src/index.ts
 ```
 
 2. Create `wrangler.jsonc` with the `COLLAB_ROOM` SQLite Durable Object binding, migration, and optional comma-separated `ALLOWED_ORIGINS`:
@@ -202,7 +203,7 @@ cp node_modules/@ice-lab/collab/worker/src/index.ts src/index.ts
 ```jsonc
 {
   "name": "icelab-collab",
-  "main": "src/index.ts",
+  "main": "worker/src/index.ts",
   "compatibility_date": "2026-12-03",
   "durable_objects": {
     "bindings": [
@@ -224,25 +225,17 @@ cp node_modules/@ice-lab/collab/worker/src/index.ts src/index.ts
 }
 ```
 
-3. The Worker entry point (`src/index.ts`) routes each normalized page path (`?path=/...`) to a dedicated SQLite-backed `CollabRoom` Durable Object:
+3. The Worker entry point (`worker/src/index.ts`) routes each normalized page path (`?path=/...`) to a dedicated SQLite-backed `CollabRoom` Durable Object:
 
 ```ts
-// src/index.ts (entry point excerpt from worker/src/index.ts)
+// worker/src/index.ts (excerpt)
 import { DurableObject } from "cloudflare:workers";
+import { validPath } from "../../src/protocol";
 
 export interface Env {
   COLLAB_ROOM: DurableObjectNamespace<CollabRoom>;
   /** Comma-separated allowed origins (e.g. "https://docs.icelab.sh,https://icelab.sh"). */
   ALLOWED_ORIGINS?: string;
-}
-
-function validPath(raw: string | null): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.length > 200 || /[\s<>"]/.test(trimmed)) {
-    return null;
-  }
-  return trimmed.replace(/\/+$/, "") || "/";
 }
 
 export class CollabRoom extends DurableObject<Env> {
