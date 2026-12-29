@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-10b981)](https://github.com/icelab-research/icelab/blob/main/ts/collab/package.json)
 [![Zero runtime dependencies](https://img.shields.io/badge/dependencies-0-8b5cf6)](#install--quick-start)
 
-Drop-in multiplayer cursors, live presence, and click-anywhere pinned comments for React applications, backed by Cloudflare Durable Objects.
+Drop-in multiplayer cursors, live presence, and click-anywhere pinned comments for React applications, backed by Cloudflare Durable Objects or your own database.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/icelab-research/icelab/main/ts/collab/assets/demo.gif" alt="@ice-lab/collab live multiplayer cursors and pinned comment threads" width="100%" />
@@ -111,7 +111,7 @@ So "save comments to our database" means running the self-hosted server with `po
 
 ## Comment fields (for agents)
 
-Every comment carries these fields. They're the same in the database row, the `init` snapshot, `onComment` on the self-hosted server, and `GET /comments`, the `COMMENT_WEBHOOK_URL` push, and `npx icelab-collab watch` / `list` (unresolved comments only) on the bundled Worker.
+Every comment carries these public fields (the database row also keeps an internal `edit_token`). They're the same in the database row, the `init` snapshot, `onComment` on the self-hosted server, and `GET /comments`, the `COMMENT_WEBHOOK_URL` push, and `npx icelab-collab watch` / `list` (unresolved comments only) on the bundled Worker. `COMMENT_WEBHOOK_URL` receives `POST` JSON `{ event: "comment:created", comment }`; `GET /comments?path=<room>` and `watch` / `list` / `listen` return `{ comments: [...] }`.
 
 <!-- BEGIN GENERATED: comment-fields -->
 | Field | What it is |
@@ -203,7 +203,7 @@ cp node_modules/@ice-lab/collab/src/protocol.ts src/protocol.ts
 cp node_modules/@ice-lab/collab/worker/src/index.ts worker/src/index.ts
 ```
 
-2. Create `wrangler.jsonc` with the `COLLAB_ROOM` SQLite Durable Object binding, migration, and optional comma-separated `ALLOWED_ORIGINS`:
+2. Create `wrangler.jsonc` with the `COLLAB_ROOM` SQLite Durable Object binding, migration, and optional comma-separated `ALLOWED_ORIGINS` (CORS headers for `GET /comments`; it does not restrict WebSocket `/ws` connections):
 
 ```jsonc
 {
@@ -234,7 +234,7 @@ cp node_modules/@ice-lab/collab/worker/src/index.ts worker/src/index.ts
 
 ## Self-hosted server with your own database
 
-`@ice-lab/collab/server` runs the same protocol as the bundled Worker on any WebSocket server and saves comments through a store, the way Mastra takes `storage`. It has no dependencies.
+`@ice-lab/collab/server` runs the same protocol as the bundled Worker on any WebSocket server and saves comments through a store. It has no dependencies.
 
 | Store | Saves to | Pass |
 | :--- | :--- | :--- |
@@ -338,7 +338,8 @@ Turn pinned browser comments into a zero-ping review loop with Claude Code, Code
 Run the bundled Worker from your app root beside your dev server so agents can read and resolve comments:
 
 ```bash
-wrangler dev --config node_modules/@ice-lab/collab/worker/wrangler.jsonc --ip 127.0.0.1 --port 8788 --persist-to .wrangler/state
+npx wrangler dev --config node_modules/@ice-lab/collab/worker/wrangler.jsonc --ip 127.0.0.1 --port 8788 --persist-to "$PWD/.wrangler/state"
+# in a second shell
 NEXT_PUBLIC_COLLAB_WS_URL=ws://127.0.0.1:8788 pnpm dev
 ```
 
@@ -384,6 +385,43 @@ Paste this prompt into your coding agent after installing `@ice-lab/collab`:
 <!-- END GENERATED: cli-commands -->
 
 The npm package includes the agent instructions at `node_modules/@ice-lab/collab/AGENTS.md`.
+
+## Working with a persistent agent
+
+A persistent agent is an always-on agent that builds and edits pages for a user, rather than a coding agent working inside a local repo.
+
+Point `<CollabToolbar wsUrl="..." />` at your deployed Worker (or self-hosted server). The agent receives new comments via `COMMENT_WEBHOOK_URL` or self-hosted `onComment`, or, on the bundled Worker only, reads them from `GET /comments?path=<room>` (note: `GET /comments` returns only the newest 250 comments total, including resolved), edits the page, and resolves the thread with `npx icelab-collab resolve <page_path> <anchor_id> --ws <wsUrl>`. See [Review loop](#review-loop-watch-fix-resolve-confirm-re-arm) for the edit/resolve cycle and [Instinct email notifications](#instinct-email-notifications) for webhook delivery, downtime reconciliation, and confirmed resolves.
+
+Before wiring it up, check that the published page can actually open a WebSocket to the Worker. If the page is served from a sandboxed host, the browser enforces that host's `Content-Security-Policy`. When `connect-src` does not allow the Worker's `wss://` origin, the browser blocks the WebSocket before any request leaves the page:
+
+- the toolbar stays on **Connecting** and then **Offline**;
+- comments never reach the Worker, and reloading discards the pending sends;
+- the Worker logs zero connection attempts.
+
+This is CSP, not CORS: browsers do not apply CORS to WebSockets, and the bundled Worker accepts any `Origin`, including `null` (sandboxed frames without `allow-same-origin`). To check a host's policy, inspect the frame document's headers:
+
+```bash
+curl -sI '<frame document URL>' | grep -i content-security-policy
+```
+
+and read its `connect-src` directive, or open DevTools Console with the frame context selected and look for a `violates the following Content Security Policy directive: connect-src` error.
+
+When the host blocks external `wss://` connections, do not try to widen `connect-src` to arbitrary origins—on hosts that serve private pages, that lockdown is what stops pages from leaking content. Instead, use one of three options:
+
+1. **Same-origin socket** — have the host serve the comment socket from the page's own origin (keeps the lockdown, requires the host's team).
+2. **Host's built-in feedback channel** — use whatever comment or feedback mechanism the host already provides.
+3. **New-tab comment link** — put a link on the page that opens a new tab on a comment page you host (a route you add to your Worker, or a page on your app's domain) carrying only the page path and anchor id in the URL (keep page text out of URLs, which end up in history and logs); that page then sends the comment over the Worker's WebSocket. Works when the sandbox lets popups escape it (`allow-popups-to-escape-sandbox`), so the new tab can connect; comments are not rendered on the page itself, and the bundled Worker does not ship this page.
+
+### Instinct
+
+Instinct is a hosted persistent agent that publishes pages at `files.instinct.com`. Its pages render inside a sandboxed iframe on `filerevision-<id>.instinctusercontent.com` (`sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"`, giving the frame an `Origin` of `null`). That frame document's response sets `connect-src` to only its own origin, so `<CollabToolbar wsUrl="..." />` cannot reach an external Worker from an Instinct page. The outer `files.instinct.com` page only allows frames from `*.instinctusercontent.com`, and per Instinct, the frame host serves static files only (no API route or WebSocket).
+
+What to use instead on Instinct pages:
+
+- **Page owner:** Instinct's built-in per-section comment box ("Send to Instinct"), which sends Instinct the section id, quoted text, and comment so it can edit the page. Limits: there is no pinned or visible thread on the page, and only the page owner sees the button.
+- **Shared viewers:** option 3 above: a link to a comment page you host, with the page path and anchor id in the URL.
+
+For email alerts from a reachable Worker or self-hosted server, see [Instinct email notifications](#instinct-email-notifications) below.
 
 ## Instinct email notifications
 
