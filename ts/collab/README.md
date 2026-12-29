@@ -335,7 +335,34 @@ Send each `comment:*` broadcast to its author too: the toolbar keeps a write as 
 
 Turn pinned browser comments into a zero-ping review loop with Claude Code, Codex, Cursor, Gemini CLI, or T3 Code: you drop pins anywhere on your local dev site, your agent wakes up automatically, fixes them, and resolves each pin live in your open browser tab.
 
-Full agent instructions ship inside the package at **[`AGENTS.md`](./AGENTS.md)** (`node_modules/@ice-lab/collab/AGENTS.md`).
+Run the bundled Worker from your app root beside your dev server so agents can read and resolve comments:
+
+```bash
+wrangler dev --config node_modules/@ice-lab/collab/worker/wrangler.jsonc --ip 127.0.0.1 --port 8788 --persist-to .wrangler/state
+NEXT_PUBLIC_COLLAB_WS_URL=ws://127.0.0.1:8788 pnpm dev
+```
+
+From the public SDK repository root, pass `--config ts/collab/worker/wrangler.jsonc` instead (or your own `collab-worker/wrangler.jsonc` if you copied the Worker).
+
+### Review loop (watch, fix, resolve, confirm, re-arm)
+
+Run the zero-dependency CLI directly from a public SDK source checkout with `node ts/collab/bin/cli.mjs` (no `npm install` required), or via `npx icelab-collab` when installed from npm:
+
+1. **Watch** — after UI or docs edits, start the watcher in the background before ending your turn (requires `sqlite3` on `PATH` for SQLite mode):
+   ```bash
+   # from the public SDK source checkout root (no installed package required)
+   node ts/collab/bin/cli.mjs watch --state .wrangler/state
+   # or when installed from npm
+   npx icelab-collab watch --state .wrangler/state
+   ```
+   Use `list --state .wrangler/state` to dump unresolved comments immediately, or `listen --port 8789` when `COMMENT_WEBHOOK_URL=http://127.0.0.1:8789` is set.
+2. **Fix** — when it exits with unresolved comments (`page_url`, `page_path`, `anchor_id`, `excerpt`, `body`), check that `page_url` matches one of your app domains before opening it, then address each comment in code or docs.
+3. **Resolve & confirm** — resolve each addressed thread live and confirm exit `0` with `{"resolved":true,...}` (a non-zero exit indicates `not_found`, `invalid_anchor`, `unconfirmed`, or a connection error):
+   ```bash
+   node ts/collab/bin/cli.mjs resolve /docs heading-1 --ws ws://127.0.0.1:8788
+   # or: npx icelab-collab resolve /docs heading-1 --ws ws://127.0.0.1:8788
+   ```
+4. **Re-arm** — restart the watcher after resolving. If a comment requires a user decision before editing, leave the pin open and pause re-arming until they answer so the watcher does not re-trigger on the same pin.
 
 ### Hand setup to your coding agent
 
@@ -345,7 +372,7 @@ Paste this prompt into your coding agent after installing `@ice-lab/collab`:
 
 ### CLI commands (`npx icelab-collab`)
 
-`@ice-lab/collab` ships a zero-dependency `icelab-collab` CLI (`bin/cli.mjs`) with four commands:
+`@ice-lab/collab` ships a zero-dependency `icelab-collab` CLI (`bin/cli.mjs`) with four commands (from a source checkout, invoke it directly with `node ts/collab/bin/cli.mjs` instead of `npx icelab-collab`):
 
 <!-- BEGIN GENERATED: cli-commands -->
 | Command | Purpose |
@@ -356,7 +383,7 @@ Paste this prompt into your coding agent after installing `@ice-lab/collab`:
 | `npx icelab-collab resolve <page_path> <anchor_id> [--ws ws://127.0.0.1:8788]` | Sends `comment:resolve` over WebSocket so SQLite updates and the pin resolves live in the browser. |
 <!-- END GENERATED: cli-commands -->
 
-See [`AGENTS.md`](./AGENTS.md) for the complete local dev, webhook (`COMMENT_WEBHOOK_URL`), and auto-watch rules.
+The npm package includes the agent instructions at `node_modules/@ice-lab/collab/AGENTS.md`.
 
 ## License
 
