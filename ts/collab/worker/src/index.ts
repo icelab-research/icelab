@@ -109,9 +109,15 @@ function corsHeaders(origin: string | null, env: Env): Record<string, string> {
   };
 }
 
+function invalidPathResponse(origin: string | null, env: Env): Response {
+  return Response.json({ error: "invalid_path" }, { status: 400, headers: corsHeaders(origin, env) });
+}
+
 // One SQLite-backed Durable Object per room/page: hosts live multiplayer cursors,
 // active presence, and persistent pinned comments over Hibernation WebSockets.
 export class CollabRoom extends DurableObject<Env> {
+  private room?: string;
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ctx.blockConcurrencyWhile(async () => {
@@ -149,6 +155,7 @@ export class CollabRoom extends DurableObject<Env> {
       } catch {
         // column already exists
       }
+      this.room = await this.ctx.storage.get<string>("room");
     });
   }
 
@@ -195,9 +202,20 @@ export class CollabRoom extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
+    const room = validPath(url.searchParams.get("path"));
+    const knownRoom = this.room ?? this.ctx.id.name;
+    if (!room || (knownRoom !== undefined && room !== knownRoom)) {
+      return invalidPathResponse(origin, this.env);
+    }
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(origin, this.env) });
+    }
+
+    // one room per object, shared by all sockets across hibernation and peer updates.
+    if (this.room === undefined) {
+      await this.ctx.storage.put("room", room);
+      this.room = room;
     }
 
     if (url.pathname === "/ws" && request.headers.get("Upgrade") === "websocket") {
@@ -294,11 +312,17 @@ export class CollabRoom extends DurableObject<Env> {
 
     if (msg.type === "comment:created" && msg.comment && typeof msg.comment === "object") {
       const rawComment = msg.comment as Record<string, unknown>;
-      const pagePath = validPath(typeof rawComment.page_path === "string" ? rawComment.page_path : null);
       const anchorId =
         typeof rawComment.anchor_id === "string" ? rawComment.anchor_id.trim().slice(0, 120) : "";
       const body = typeof rawComment.body === "string" ? rawComment.body.trim() : "";
-      if (!pagePath || !anchorId || !body || body.length > 2000) return;
+      if (!anchorId || !body || body.length > 2000) return;
+
+      // sockets accepted before the room was persisted can recover it from the object name.
+      const room = this.room ?? validPath(this.ctx.id.name ?? null);
+      if (!room) {
+        ws.close(1012, "Reconnect to restore the room");
+        return;
+      }
 
       const meta = ws.deserializeAttachment() as PeerAttachment | null;
       // keep the author's own id so their tabs drop the echo as a duplicate.
@@ -307,7 +331,7 @@ export class CollabRoom extends DurableObject<Env> {
         id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientId)
           ? clientId.toLowerCase()
           : crypto.randomUUID(),
-        page_path: pagePath,
+        page_path: room,
         page_url: safePageUrl(rawComment.page_url),
         anchor_id: anchorId,
         excerpt:
@@ -487,13 +511,7 @@ export default {
     const url = new URL(request.url);
     const pagePath = validPath(url.searchParams.get("path"));
     if (!pagePath) {
-      return new Response(JSON.stringify({ error: "invalid_path" }), {
-        status: 400,
-        headers: {
-          "Content-Type": "application/json",
-          ...corsHeaders(request.headers.get("Origin"), env),
-        },
-      });
+      return invalidPathResponse(request.headers.get("Origin"), env);
     }
     const stub = env.COLLAB_ROOM.get(env.COLLAB_ROOM.idFromName(pagePath));
     return stub.fetch(request);
