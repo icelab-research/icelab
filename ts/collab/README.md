@@ -141,7 +141,7 @@ const pathname = usePathname(); // your router's current path; `location` isn't 
 | :--- | :--- | :--- | :--- |
 | `room` | `string` | `window.location.pathname` | Room or page identifier used to scope cursors, presence, and comments. |
 | `pageUrl` | `string` | `location.origin + location.pathname` | Link saved with each new comment as `page_url`. Pass your own to keep a query or hash route (the default drops both, since they can carry tokens). |
-| `wsUrl` | `string` | `undefined` | Cloudflare Durable Object Worker or [self-hosted server](#self-hosted-server-with-your-own-database) base URL (e.g. `wss://collab.example.com`). Connects to `${wsUrl}/ws?path=${encodeURIComponent(room)}`. Falls back to multi-tab `BroadcastChannel` + `localStorage` when omitted. |
+| `wsUrl` | `string` | `undefined` | Cloudflare Durable Object Worker or [self-hosted server](#self-hosted-server-with-your-own-database) base URL (e.g. `wss://collab.example.com`). Connects to `${wsUrl}/ws?path=${encodeURIComponent(room)}` and reconnects if the connection drops; comments written meanwhile wait in memory and are sent on reconnect, so they are lost if the page is reloaded first. Falls back to multi-tab `BroadcastChannel` + `localStorage` when omitted. |
 | `user` | `CollabUser \| (() => Promise<CollabUser \| null>)` | `undefined` | Signed-in user identity (`{ id?, name, avatar?, verified? }`) or async resolver. Guests can always comment when omitted or `null`. |
 | `brandBadge` | `string` | `"ICE LAB"` | Short badge rendered next to verified signed-in authors (`is_verified: true`). Without `wsUrl`, `user.verified` decides it. With `wsUrl`, the server decides: your own new comment shows the badge once the server's copy confirms it. The bundled Worker accepts the client's `verified`, and the [self-hosted server](#self-hosted-server-with-your-own-database) only trusts `collab.open(ws, url, { verified: true })`. |
 | `highlightSelector` | `string` | `'figure, pre, [role="tabpanel"], [role="tablist"], table, blockquote, h1, h2, h3, p, li, .not-prose > div, nav a'` | CSS selector for block elements softly highlighted on hover in Comment mode. Clicking outside matched elements still pins at the exact cursor coordinate. |
@@ -371,7 +371,7 @@ To write the server yourself in another language: the client opens `${wsUrl}/ws?
 | client → server | `{ type: "comment:resolve", anchorId, resolved }` → server saves and broadcasts `{ type: "comment:resolved", anchorId, resolved }` |
 | client → server | `{ type: "typing", anchorId, typing }` → server broadcasts `{ type: "typing", peerId, name, color, anchorId, typing }` to everyone else |
 
-On disconnect, broadcast `{ type: "peers", peers }` again. [`src/server.ts`](./src/server.ts) is the reference implementation.
+Send each `comment:*` broadcast to its author too: the toolbar keeps a write as unsaved until it comes back, and reconnects and retries when it doesn't. On disconnect, broadcast `{ type: "peers", peers }` again. [`src/server.ts`](./src/server.ts) is the reference implementation.
 
 ## Coding-agent review workflow
 

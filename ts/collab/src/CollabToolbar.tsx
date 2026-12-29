@@ -24,6 +24,23 @@ type TypingPeers = Record<string, { id: string; name: string; color: string; upd
 type PinPosition = { anchorId: string; left: number; top: number };
 type CommentPin = PinPosition & { count: number; color: string };
 
+type WsStatus = "connecting" | "connected" | "disconnected";
+type CommentMutation = Record<string, unknown>;
+/** A comment write kept until the server echoes it back. */
+interface PendingMutation {
+  packet: CommentMutation;
+  sent: boolean;
+  timeouts: number;
+}
+
+const RECONNECT_BASE_MS = 1_000;
+const RECONNECT_MAX_MS = 30_000;
+/** How long the server may take to send `init` or echo a write before we reconnect. */
+const SERVER_TIMEOUT_MS = 15_000;
+const MAX_WRITE_TIMEOUTS = 2;
+/** Delay before the sync indicator appears, so quick connects and saves never flash it. */
+const SYNC_INDICATOR_DELAY_MS = 800;
+
 interface ActiveTarget {
   anchorId: string;
   excerpt: string;
@@ -256,6 +273,105 @@ function persistComments(storageKey: string, comments: CollabComment[]) {
   }
 }
 
+/** Applies a comment write to a list; returns the same array when it changes nothing. */
+function applyMutation(comments: CollabComment[], packet: CommentMutation): CollabComment[] {
+  if (packet.type === "comment:created") {
+    const comment = packet.comment as CollabComment;
+    return comments.some((c) => c.id === comment.id) ? comments : [...comments, comment];
+  }
+  let changed = false;
+  const next = comments.map((c) => {
+    let patch: Partial<CollabComment> | null = null;
+    if (packet.type === "comment:updated") {
+      if (c.id === packet.id && c.body !== packet.body) patch = { body: packet.body as string };
+    } else if (c.anchor_id === packet.anchorId) {
+      if (packet.type === "comment:moved") {
+        patch = {
+          anchor_id: packet.nextAnchorId as string,
+          ...(typeof packet.excerpt === "string" ? { excerpt: packet.excerpt } : {}),
+        };
+      } else if (packet.type === "comment:resolve" && Boolean(c.resolved) !== packet.resolved) {
+        patch = { resolved: packet.resolved as boolean };
+      }
+    }
+    if (!patch) return c;
+    changed = true;
+    return { ...c, ...patch };
+  });
+  return changed ? next : comments;
+}
+
+/** Whether a snapshot holds the comments a write changes. */
+function hasTarget(comments: CollabComment[], packet: CommentMutation): boolean {
+  if (packet.type === "comment:created") return true;
+  if (packet.type === "comment:updated") return comments.some((c) => c.id === packet.id);
+  return comments.some((c) => c.anchor_id === packet.anchorId);
+}
+
+/** Removes the write a server frame confirms, and keeps earlier unconfirmed ones safe to retry. */
+function acknowledge(pending: PendingMutation[], msg: Record<string, unknown>): boolean {
+  const index = pending.findIndex((m) => m.sent && isEchoOf(m.packet, msg));
+  if (index === -1) return false;
+  const { packet } = pending[index]!;
+  const earlier = pending.slice(0, index);
+  // servers may confirm a resolve before the thread exists or finishes moving, so wait for earlier create/move.
+  if (
+    packet.type === "comment:resolve" &&
+    earlier.some(
+      (m) =>
+        (m.packet.type === "comment:moved" && m.packet.nextAnchorId === packet.anchorId) ||
+        (m.packet.type === "comment:created" &&
+          (m.packet.comment as CollabComment | undefined)?.anchor_id === packet.anchorId),
+    )
+  ) {
+    return false;
+  }
+  const kept = earlier.filter((m) => {
+    // retrying an older edit or resolve of the same target would undo the one just saved.
+    if (m.packet.type !== packet.type) return true;
+    if (packet.type === "comment:updated") return m.packet.id !== packet.id;
+    return packet.type !== "comment:resolve" || m.packet.anchorId !== packet.anchorId;
+  });
+  if (packet.type === "comment:moved") {
+    // the thread now lives at its new anchor, so earlier writes to it must follow.
+    for (const m of kept) {
+      const comment = m.packet.comment as CollabComment | undefined;
+      if (m.packet.type === "comment:resolve" && m.packet.anchorId === packet.anchorId) {
+        m.packet = { ...m.packet, anchorId: packet.nextAnchorId };
+      } else if (comment?.anchor_id === packet.anchorId) {
+        m.packet = { ...m.packet, comment: { ...comment, anchor_id: packet.nextAnchorId } };
+      }
+    }
+  }
+  pending.splice(0, index + 1, ...kept);
+  return true;
+}
+
+/** Whether a server frame confirms that this write was saved. */
+function isEchoOf(packet: CommentMutation, msg: Record<string, unknown>): boolean {
+  switch (packet.type) {
+    case "comment:created":
+      return (
+        msg.type === "comment:created" &&
+        (msg.comment as CollabComment | undefined)?.id === (packet.comment as CollabComment).id
+      );
+    case "comment:updated":
+      return msg.type === "comment:updated" && msg.id === packet.id && msg.body === packet.body;
+    case "comment:moved":
+      return (
+        msg.type === "comment:moved" &&
+        msg.anchorId === packet.anchorId &&
+        msg.nextAnchorId === packet.nextAnchorId
+      );
+    default:
+      return (
+        msg.type === "comment:resolved" &&
+        msg.anchorId === packet.anchorId &&
+        msg.resolved === packet.resolved
+      );
+  }
+}
+
 export function CollabToolbar({
   room,
   pageUrl,
@@ -286,6 +402,10 @@ export function CollabToolbar({
   const [mode, setMode] = useState<"select" | "comment">("select");
   const [comments, setComments] = useState<CollabComment[]>([]);
   const [peers, setPeers] = useState<Record<string, CollabPeer>>({});
+
+  const [wsStatus, setWsStatus] = useState<WsStatus>("connecting");
+  const [pendingCount, setPendingCount] = useState(0);
+  const [showSync, setShowSync] = useState(false);
 
   const [showComments, setShowComments] = useState(true);
   const [showLiveCursors, setShowLiveCursors] = useState(true);
@@ -330,6 +450,9 @@ export function CollabToolbar({
   const hoveredRef = useRef<HTMLElement | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const bcRef = useRef<BroadcastChannel | null>(null);
+  // unconfirmed writes per server and room, so they survive reconnects and page changes.
+  const pendingRef = useRef(new Map<string, PendingMutation[]>());
+  const enqueueRef = useRef<((packet: CommentMutation) => void) | null>(null);
   const lastCursorSentRef = useRef(0);
   const myCommentIdsRef = useRef<Set<string>>(new Set());
   const dismissedByOutsideClickRef = useRef(false);
@@ -652,7 +775,9 @@ export function CollabToolbar({
 
   const broadcastPacket = useCallback((packet: Record<string, unknown>) => {
     const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (typeof packet.type === "string" && packet.type.startsWith("comment:")) {
+      enqueueRef.current?.(packet);
+    } else if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(packet));
     }
     if (bcRef.current) {
@@ -683,12 +808,38 @@ export function CollabToolbar({
     }
 
     const myId = selfId;
+    const pendingKey = `${wsUrl}|${storageKey}`;
+    const pending = pendingRef.current.get(pendingKey) ?? [];
+    pendingRef.current.set(pendingKey, pending);
+    setPendingCount(pending.length);
+    setWsStatus("connecting");
 
     const handlePacket = (msg: Record<string, unknown>) => {
       if (closed) return;
       if (msg.type === "init" || msg.type === "peers") {
         if (msg.type === "init" && Array.isArray(msg.comments)) {
-          setComments(msg.comments as CollabComment[]);
+          // the server's list wins, with our unconfirmed writes on top. a write that changes
+          // nothing was already saved, unless its target is missing: the list only holds the
+          // newest comments, so the server may still have it.
+          let next = msg.comments as CollabComment[];
+          // A full snapshot may omit older replies with a different resolved state.
+          const capped = next.length >= 250;
+          const movedInto = new Set<string>();
+          const kept = pending.filter((m) => {
+            const before = next;
+            next = applyMutation(before, m.packet);
+            const keep =
+              next !== before ||
+              !hasTarget(before, m.packet) ||
+              (m.packet.type === "comment:resolve" && (capped || movedInto.has(m.packet.anchorId as string)));
+            if (keep && m.packet.type === "comment:moved" && typeof m.packet.nextAnchorId === "string") {
+              movedInto.add(m.packet.nextAnchorId);
+            }
+            return keep;
+          });
+          pending.splice(0, pending.length, ...kept);
+          setComments(next);
+          persistComments(storageKey, next);
         }
         if (!Array.isArray(msg.peers)) return;
         const next: Record<string, CollabPeer> = {};
@@ -935,36 +1086,131 @@ export function CollabToolbar({
       });
     }
 
-    if (wsUrl) {
+    let ready = false; // true once `init` arrived; an earlier write would be wiped by it.
+    let attempts = 0;
+    let retryTimer: number | undefined;
+    let watchdog: number | undefined;
+
+    const stopWatchdog = () => {
+      window.clearTimeout(watchdog);
+      watchdog = undefined;
+    };
+
+    const startWatchdog = () => {
+      watchdog ??= window.setTimeout(() => {
+        // the socket is dead or the server refused the write: reconnect for a fresh snapshot.
+        const kept = pending.filter((m) => !m.sent || ++m.timeouts < MAX_WRITE_TIMEOUTS);
+        if (kept.length < pending.length) {
+          console.warn(`[icelab-collab] the server did not save ${pending.length - kept.length} comment change(s)`);
+        }
+        pending.splice(0, pending.length, ...kept);
+        dropSocket();
+      }, SERVER_TIMEOUT_MS);
+    };
+
+    const flush = () => {
+      const ws = wsRef.current;
+      if (ready && ws) {
+        for (const m of pending) {
+          if (m.sent) continue;
+          ws.send(JSON.stringify(m.packet));
+          m.sent = true;
+        }
+        if (pending.length > 0) startWatchdog();
+        else stopWatchdog();
+      }
+      setPendingCount(pending.length);
+    };
+
+    const dropSocket = () => {
+      const ws = wsRef.current;
+      wsRef.current = null;
+      ws?.close();
+      ready = false;
+      stopWatchdog();
+      for (const m of pending) m.sent = false;
+      setPendingCount(pending.length);
+      setWsStatus("disconnected"); // until a retry succeeds
+      window.clearTimeout(retryTimer);
+      if (!navigator.onLine) return; // `online` reconnects
+      const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** attempts);
+      attempts += 1;
+      retryTimer = window.setTimeout(connect, delay * (0.5 + Math.random() / 2));
+    };
+
+    const connect = () => {
+      window.clearTimeout(retryTimer);
+      let ws: WebSocket;
       try {
         const base = wsUrl.replace(/\/+$/, "");
-        const ws = new WebSocket(`${base}/ws?path=${encodeURIComponent(pagePath)}`);
-        wsRef.current = ws;
-        ws.onopen = () => {
-          if (closed) return;
-          ws.send(
-            JSON.stringify({
-              type: "join",
-              peer: {
-                id: myId,
-                name: displayNameRef.current,
-                avatar: identity?.avatar ?? null,
-                color: selfColor,
-                isVerified: Boolean(identity?.verified ?? identity),
-              },
-            }),
-          );
-        };
-        ws.onmessage = (event) => {
-          try {
-            handlePacket(JSON.parse(String(event.data)) as Record<string, unknown>);
-          } catch {
-            // ignore malformed frame
-          }
-        };
+        ws = new WebSocket(`${base}/ws?path=${encodeURIComponent(pagePath)}`);
       } catch {
-        // BroadcastChannel remains active
+        // the URL itself is unusable, so retrying can't help. BroadcastChannel remains active.
+        setWsStatus("disconnected");
+        return;
       }
+      wsRef.current = ws;
+      startWatchdog();
+      ws.onopen = () => {
+        if (wsRef.current !== ws) return;
+        ws.send(
+          JSON.stringify({
+            type: "join",
+            peer: {
+              id: myId,
+              name: displayNameRef.current,
+              avatar: identity?.avatar ?? null,
+              color: selfColor,
+              isVerified: Boolean(identity?.verified ?? identity),
+            },
+          }),
+        );
+      };
+      ws.onmessage = (event) => {
+        if (wsRef.current !== ws) return;
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(String(event.data)) as Record<string, unknown>;
+          handlePacket(msg);
+        } catch {
+          return; // ignore malformed frame
+        }
+        if (msg.type === "init") {
+          ready = true;
+          attempts = 0;
+          setWsStatus("connected");
+          stopWatchdog();
+          flush();
+          return;
+        }
+        const oldest = pending[0];
+        if (!acknowledge(pending, msg)) return;
+        // later saves must not postpone the retry of an earlier one that failed.
+        if (pending[0] !== oldest) stopWatchdog();
+        flush();
+      };
+      ws.onclose = () => {
+        if (wsRef.current === ws) dropSocket();
+      };
+    };
+
+    // a socket can look open long after the network is gone, so follow the browser's signal.
+    const onOffline = () => {
+      if (wsRef.current) dropSocket();
+      else window.clearTimeout(retryTimer);
+    };
+    const onOnline = () => {
+      attempts = 0;
+      if (!wsRef.current) connect();
+    };
+    if (wsUrl) {
+      enqueueRef.current = (packet) => {
+        pending.push({ packet, sent: false, timeouts: 0 });
+        flush();
+      };
+      window.addEventListener("offline", onOffline);
+      window.addEventListener("online", onOnline);
+      connect();
     }
 
     const pruneTimer = window.setInterval(() => {
@@ -992,10 +1238,28 @@ export function CollabToolbar({
       bcRef.current?.postMessage({ type: "leave", peerId: myId });
       bcRef.current?.close();
       bcRef.current = null;
-      wsRef.current?.close();
+      enqueueRef.current = null;
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      window.clearTimeout(retryTimer);
+      stopWatchdog();
+      for (const m of pending) m.sent = false;
+      if (pending.length === 0) pendingRef.current.delete(pendingKey);
+      const ws = wsRef.current;
       wsRef.current = null;
+      ws?.close();
     };
   }, [pagePath, storageKey, storagePrefix, wsUrl, identity, selfColor, selfId, colors]);
+
+  const syncing = Boolean(wsUrl) && (wsStatus !== "connected" || pendingCount > 0);
+  useEffect(() => {
+    if (!syncing) {
+      setShowSync(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowSync(true), SYNC_INDICATOR_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [syncing]);
 
   // stream pointer coordinates (~30fps)
   useEffect(() => {
@@ -1549,6 +1813,13 @@ export function CollabToolbar({
   const activePinColor = firstActive?.author_color || selfColor;
   const activePinAvatar = firstActive?.author_avatar ?? identity?.avatar ?? null;
   const activePinName = firstActive?.author_name || displayName;
+  const syncVisible = syncing && showSync;
+  const syncLabel =
+    wsStatus === "connected" ? "Syncing" : wsStatus === "connecting" ? "Connecting" : "Offline";
+  const syncTitle =
+    pendingCount > 0
+      ? `${syncLabel}: ${pendingCount} change${pendingCount === 1 ? "" : "s"} not saved yet`
+      : syncLabel;
   const hiddenAnything = !showComments || !showLiveCursors;
   const drawerList = drawerTab === "open" ? openComments : resolvedComments;
 
@@ -2091,8 +2362,8 @@ export function CollabToolbar({
           data-morph={morphAnim}
           role="button"
           tabIndex={0}
-          aria-label="Expand multiplayer toolbar"
-          title="Click to expand · Drag to move"
+          aria-label={`Expand multiplayer toolbar${syncVisible ? ` (${syncTitle})` : ""}`}
+          title={syncVisible ? syncTitle : "Click to expand · Drag to move"}
           className="ilc-toolbar ilc-toolbar-minimized"
           style={
             dockPos
@@ -2117,9 +2388,13 @@ export function CollabToolbar({
         >
           <IconMessages size={12} />
           {openComments.length > 0 ? (
-            <span className="ilc-min-badge">{openComments.length}</span>
+            <span className="ilc-min-badge" data-syncing={syncVisible ? "true" : "false"}>{openComments.length}</span>
           ) : (
-            <span className="ilc-min-dot" data-muted={showLiveCursors ? "false" : "true"} />
+            <span
+              className="ilc-min-dot"
+              data-muted={showLiveCursors ? "false" : "true"}
+              data-syncing={syncVisible ? "true" : "false"}
+            />
           )}
         </div>
       ) : (
@@ -2155,9 +2430,23 @@ export function CollabToolbar({
 
           <div className="ilc-presence">
             <span className="ilc-pulse-wrap">
-              {showLiveCursors ? <span className="ilc-pulse-ring" /> : null}
-              <span className="ilc-pulse-dot" data-muted={showLiveCursors ? "false" : "true"} />
+              {showLiveCursors && !syncVisible ? <span className="ilc-pulse-ring" /> : null}
+              <span
+                className="ilc-pulse-dot"
+                data-muted={showLiveCursors ? "false" : "true"}
+                data-syncing={syncVisible ? "true" : "false"}
+              />
             </span>
+            {syncVisible ? (
+              <span className="ilc-sync" role="status" title={syncTitle}>
+                <span>{syncLabel}</span>
+                {pendingCount > 0 ? (
+                  <span className="ilc-count" aria-label={`${pendingCount} not saved yet`}>
+                    · {pendingCount}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
             <div className="ilc-avatar-stack">
               <StackAvatar
                 name={`${displayName} (you)`}
@@ -2196,7 +2485,7 @@ export function CollabToolbar({
             title="Select mode (V)"
           >
             <IconPointer size={10} />
-            <span>Select</span>
+            <span className="ilc-hide-sm">Select</span>
             <kbd className="ilc-kbd ilc-hide-sm">V</kbd>
           </button>
 

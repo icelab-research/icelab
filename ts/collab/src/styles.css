@@ -959,6 +959,20 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
   background: #52525b;
 }
 
+.ilc-min-dot[data-syncing="true"],
+.ilc-min-badge[data-syncing="true"],
+.ilc-pulse-dot[data-syncing="true"] {
+  background: #f59e0b;
+}
+
+/* offline / unsaved indicator, only rendered while there is something to report */
+.ilc-sync {
+  display: inline-flex;
+  gap: 4px;
+  color: #f59e0b;
+  white-space: nowrap;
+}
+
 .ilc-avatar-stack {
   display: flex;
   align-items: center;
@@ -1091,6 +1105,11 @@ html[data-icelab-comment-mode="true"] [data-icelab-comment-hover="true"] {
 
 @media (max-width: 640px) {
   .ilc-hide-sm {
+    display: none;
+  }
+
+  /* the sync label takes the avatars' place so the toolbar still fits a phone */
+  .ilc-sync + .ilc-avatar-stack {
     display: none;
   }
 }
