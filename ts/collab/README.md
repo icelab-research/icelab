@@ -111,8 +111,9 @@ So "save comments to our database" means running the self-hosted server with `po
 
 ## Comment fields (for agents)
 
-Every comment carries these fields. They're the same in the database row and the `init` snapshot, and in `onComment` on the self-hosted server, or in `GET /comments`, the `COMMENT_WEBHOOK_URL` push and `npx icelab-collab list` with the bundled Worker.
+Every comment carries these fields. They're the same in the database row, the `init` snapshot, `onComment` on the self-hosted server, and `GET /comments`, the `COMMENT_WEBHOOK_URL` push, and `npx icelab-collab watch` / `list` (unresolved comments only) on the bundled Worker.
 
+<!-- BEGIN GENERATED: comment-fields -->
 | Field | What it is |
 | :--- | :--- |
 | `page_url` | Link to the page the comment was left on, such as `https://app-a.example.com/settings`. Use it to tell apps apart and to open the page. The browser reports it: `location.origin + location.pathname` by default, or the `pageUrl` prop. It's empty for comments saved before 0.3.0, or when the link wasn't `http(s)` or had a username or password in it. Anyone who can comment can set it, so treat it as a hint: check it's one of your apps before you open it. |
@@ -121,6 +122,8 @@ Every comment carries these fields. They're the same in the database row and the
 | `excerpt` | Text of the pinned element, so you can find it in the code. |
 | `body`, `author_name`, `created_at` | The comment, who wrote it and when (ISO-8601). |
 | `resolved`, `is_verified` | Whether the thread is closed, and whether the server verified the author. |
+| `id`, `author_id`, `author_avatar`, `author_color` | Identity and display values. You don't need them to act on a comment. |
+<!-- END GENERATED: comment-fields -->
 
 To answer a comment, check `page_url` is one of your apps and open it, find `excerpt` near `anchor_id`, fix it, then resolve the thread with `page_path` and `anchor_id`.
 
@@ -137,6 +140,7 @@ const pathname = usePathname(); // your router's current path; `location` isn't 
 
 ## Props (`CollabToolbarProps`)
 
+<!-- BEGIN GENERATED: props -->
 | Prop | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `room` | `string` | `window.location.pathname` | Room or page identifier used to scope cursors, presence, and comments. |
@@ -147,6 +151,7 @@ const pathname = usePathname(); // your router's current path; `location` isn't 
 | `highlightSelector` | `string` | `'figure, pre, [role="tabpanel"], [role="tablist"], table, blockquote, h1, h2, h3, p, li, .not-prose > div, nav a'` | CSS selector for block elements softly highlighted on hover in Comment mode. Clicking outside matched elements still pins at the exact cursor coordinate. |
 | `colors` | `string[]` | `["#0070f3", "#e11d48", "#8b5cf6", "#10b981", "#f59e0b", "#06b6d4", "#ec4899", "#6366f1"]` | Hex color palette deterministically assigned to multiplayer cursors, avatar rings, and pins. |
 | `storagePrefix` | `string` | `"icelab-collab"` | Key prefix for `localStorage` comment cache, visibility preferences, and `BroadcastChannel` room names. |
+<!-- END GENERATED: props -->
 
 ### Exported TypeScript Types
 
@@ -225,47 +230,7 @@ cp node_modules/@ice-lab/collab/worker/src/index.ts worker/src/index.ts
 }
 ```
 
-3. The Worker entry point (`worker/src/index.ts`) routes each normalized page path (`?path=/...`) to a dedicated SQLite-backed `CollabRoom` Durable Object:
-
-```ts
-// worker/src/index.ts (excerpt)
-import { DurableObject } from "cloudflare:workers";
-import { validPath } from "../../src/protocol";
-
-export interface Env {
-  COLLAB_ROOM: DurableObjectNamespace<CollabRoom>;
-  /** Comma-separated allowed origins (e.g. "https://docs.icelab.sh,https://icelab.sh"). */
-  ALLOWED_ORIGINS?: string;
-}
-
-export class CollabRoom extends DurableObject<Env> {
-  // Initializes the `collab_comments` SQLite table in constructor, then handles:
-  // - GET     /ws?path=<room>       (Upgrade: websocket — Hibernation WebSocket for live cursors, presence & comments)
-  // - GET     /comments?path=<room> (Returns `{ comments }` snapshot from SQLite)
-  // - OPTIONS *                     (204 CORS preflight checked against `ALLOWED_ORIGINS`)
-  //
-  // WebSocket JSON message types handled in `webSocketMessage`:
-  // - `join`            -> attaches peer metadata & broadcasts `{ type: "peers", peers }`
-  // - `cursor`          -> broadcasts `{ type: "cursor", ... }` to other peers in the room
-  // - `comment:created` -> inserts into SQLite `collab_comments` & broadcasts `{ type: "comment:created", comment }`
-  // - `comment:resolve` -> updates `resolved` in SQLite & broadcasts `{ type: "comment:resolved", anchorId, resolved }`
-}
-
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const pagePath = validPath(url.searchParams.get("path"));
-    if (!pagePath) {
-      return new Response(JSON.stringify({ error: "invalid_path" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-    const stub = env.COLLAB_ROOM.get(env.COLLAB_ROOM.idFromName(pagePath));
-    return stub.fetch(request);
-  },
-};
-```
+3. Deploy with `npx wrangler deploy`. See [`worker/src/index.ts`](./worker/src/index.ts) (and [`src/protocol.ts`](./src/protocol.ts)) for the full Worker entry point (`GET /ws?path=<room>`, `GET /comments?path=<room>`, and `OPTIONS` CORS preflight routed to one `CollabRoom` Durable Object per normalized path).
 
 ## Self-hosted server with your own database
 
@@ -382,12 +347,14 @@ Paste this prompt into your coding agent after installing `@ice-lab/collab`:
 
 `@ice-lab/collab` ships a zero-dependency `icelab-collab` CLI (`bin/cli.mjs`) with four commands:
 
+<!-- BEGIN GENERATED: cli-commands -->
 | Command | Purpose |
 | :--- | :--- |
 | `npx icelab-collab watch [--state .wrangler/state] [--debounce-ms 4000]` | Watches local Durable Object SQLite state for any unresolved comment across all pages, debounces 4 s for multi-pin batches, prints JSON, and exits to wake an agent. |
 | `npx icelab-collab listen [--port 8789] [--debounce-ms 4000] [--on-comment "<cmd>"]` | Receives `POST` webhooks from `COMMENT_WEBHOOK_URL=http://127.0.0.1:8789` (instant push, zero polling). Without `--on-comment`, prints batched JSON and exits; with `--on-comment "<cmd>"`, stays running and pipes each batch JSON to stdin (e.g. a local T3 Code thread bridge). |
 | `npx icelab-collab list [--state .wrangler/state]` | Prints all unresolved comments across every page immediately as JSON. |
 | `npx icelab-collab resolve <page_path> <anchor_id> [--ws ws://127.0.0.1:8788]` | Sends `comment:resolve` over WebSocket so SQLite updates and the pin resolves live in the browser. |
+<!-- END GENERATED: cli-commands -->
 
 See [`AGENTS.md`](./AGENTS.md) for the complete local dev, webhook (`COMMENT_WEBHOOK_URL`), and auto-watch rules.
 
