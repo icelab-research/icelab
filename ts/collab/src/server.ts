@@ -12,7 +12,8 @@ export interface CollabStore {
   update(pagePath: string, id: string, body: string, editToken: string): Promise<boolean>;
   /** Re-pins a thread to a new anchor. Returns false when no comment had `anchorId`. */
   move(pagePath: string, anchorId: string, nextAnchorId: string, excerpt: string | null): Promise<boolean>;
-  resolve(pagePath: string, anchorId: string, resolved: boolean): Promise<void>;
+  /** Marks a thread resolved or open. Returns false when no comment had `anchorId` (legacy void results require snapshot verification). */
+  resolve(pagePath: string, anchorId: string, resolved: boolean): Promise<boolean | void>;
 }
 
 type Row = Record<string, unknown>;
@@ -61,7 +62,9 @@ export function memoryStore(): CollabStore {
       return moved.length > 0;
     },
     async resolve(pagePath, anchorId, resolved) {
-      for (const r of onPage(pagePath)) if (r.comment.anchor_id === anchorId) r.comment.resolved = resolved;
+      const matched = onPage(pagePath).filter((r) => r.comment.anchor_id === anchorId);
+      for (const r of matched) r.comment.resolved = resolved;
+      return matched.length > 0;
     },
   };
 }
@@ -198,9 +201,11 @@ function sqlStore(query: SqlQuery, { table = "collab_comments" }: SqlStoreOption
       return rows.length > 0;
     },
     async resolve(pagePath, anchorId, resolved) {
-      await run(`UPDATE ${table} SET resolved = ? WHERE page_path = ? AND anchor_id = ?`, [
-        resolved ? 1 : 0, pagePath, anchorId,
-      ]);
+      const rows = await run(
+        `UPDATE ${table} SET resolved = ? WHERE page_path = ? AND anchor_id = ? RETURNING id`,
+        [resolved ? 1 : 0, pagePath, anchorId],
+      );
+      return rows.length > 0;
     },
   };
 }
@@ -367,7 +372,7 @@ export function createCollabServer(options: CollabServerOptions = {}) {
         broadcast(room, { type: "typing", peerId: id, name, color, anchorId, typing: Boolean(msg.typing) }, socket);
       } else if (typeof msg.type === "string" && msg.type.startsWith("comment:")) {
         const peer = conn.peer; // the author as of this message, not a later join
-        await inOrder(room, () => applyComment(conn, peer, msg));
+        await inOrder(room, () => applyComment(socket, conn, peer, msg));
       }
     },
 
@@ -379,7 +384,12 @@ export function createCollabServer(options: CollabServerOptions = {}) {
     },
   };
 
-  async function applyComment(conn: Connection, peer: Peer | null, msg: Record<string, unknown>): Promise<void> {
+  async function applyComment(
+    socket: CollabSocket,
+    conn: Connection,
+    peer: Peer | null,
+    msg: Record<string, unknown>,
+  ): Promise<void> {
     const { room } = conn;
     if (msg.type === "comment:created" && msg.comment && typeof msg.comment === "object") {
       const c = msg.comment as Record<string, unknown>;
@@ -426,11 +436,62 @@ export function createCollabServer(options: CollabServerOptions = {}) {
         broadcast(room, { type: "comment:moved", anchorId, nextAnchorId, ...(excerpt !== null ? { excerpt } : {}) });
       }
     } else if (msg.type === "comment:resolve") {
-      const anchorId = str(msg.anchorId, 120);
-      if (!anchorId) return;
+      const rawAnchorId = typeof msg.anchorId === "string" ? msg.anchorId.trim() : "";
+      const requestId = str(msg.requestId, 64);
       const resolved = Boolean(msg.resolved);
-      await store.resolve(room, anchorId, resolved);
+      if (!rawAnchorId) return;
+      if (rawAnchorId.length > 120) {
+        try {
+          socket.send(
+            JSON.stringify({
+              type: "comment:resolve:error",
+              anchorId: rawAnchorId,
+              resolved,
+              reason: "invalid_anchor",
+              ...(requestId ? { requestId } : {}),
+            }),
+          );
+        } catch {
+          // socket closed
+        }
+        return;
+      }
+      const anchorId = rawAnchorId;
+      let matched = await store.resolve(room, anchorId, resolved);
+      if (matched === undefined) {
+        const comments = await store.list(room);
+        const inSnapshot = comments.filter((c) => c.anchor_id === anchorId);
+        // A capped list cannot distinguish a missing thread from one outside the window.
+        if (inSnapshot.length > 0) {
+          if (inSnapshot.every((c) => Boolean(c.resolved) === resolved)) matched = true;
+        } else if (comments.length < LIST_LIMIT) {
+          matched = false;
+        }
+      }
+      if (!matched) {
+        try {
+          socket.send(
+            JSON.stringify({
+              type: "comment:resolve:error",
+              anchorId,
+              resolved,
+              reason: matched === false ? "not_found" : "unconfirmed",
+              ...(requestId ? { requestId } : {}),
+            }),
+          );
+        } catch {
+          // socket closed
+        }
+        return;
+      }
       broadcast(room, { type: "comment:resolved", anchorId, resolved });
+      if (requestId) {
+        try {
+          socket.send(JSON.stringify({ type: "comment:resolve:ok", anchorId, resolved, requestId }));
+        } catch {
+          // socket closed
+        }
+      }
     }
   }
 }

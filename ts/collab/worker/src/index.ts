@@ -414,15 +414,56 @@ export class CollabRoom extends DurableObject<Env> {
     }
 
     if (msg.type === "comment:resolve" && typeof msg.anchorId === "string") {
-      const anchorId = msg.anchorId.trim().slice(0, 120);
+      const rawAnchorId = msg.anchorId.trim();
       const resolved = Boolean(msg.resolved);
-      if (!anchorId) return;
-      this.ctx.storage.sql.exec(
+      const requestId = typeof msg.requestId === "string" ? msg.requestId.trim().slice(0, 64) : "";
+      if (!rawAnchorId) return;
+      if (rawAnchorId.length > 120) {
+        try {
+          ws.send(
+            JSON.stringify({
+              type: "comment:resolve:error",
+              anchorId: rawAnchorId,
+              resolved,
+              reason: "invalid_anchor",
+              ...(requestId ? { requestId } : {}),
+            }),
+          );
+        } catch {
+          // socket closed
+        }
+        return;
+      }
+      const anchorId = rawAnchorId;
+      const updated = this.ctx.storage.sql.exec(
         `UPDATE collab_comments SET resolved = ? WHERE anchor_id = ?`,
         resolved ? 1 : 0,
         anchorId,
       );
+      if (updated.rowsWritten === 0) {
+        try {
+          ws.send(
+            JSON.stringify({
+              type: "comment:resolve:error",
+              anchorId,
+              resolved,
+              reason: "not_found",
+              ...(requestId ? { requestId } : {}),
+            }),
+          );
+        } catch {
+          // socket closed
+        }
+        return;
+      }
       this.broadcast({ type: "comment:resolved", anchorId, resolved });
+      if (requestId) {
+        try {
+          ws.send(JSON.stringify({ type: "comment:resolve:ok", anchorId, resolved, requestId }));
+        } catch {
+          // socket closed
+        }
+      }
     }
   }
 
