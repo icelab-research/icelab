@@ -685,27 +685,21 @@ export function CollabToolbar({
 
     const handlePacket = (msg: Record<string, unknown>) => {
       if (closed) return;
-      if (msg.type === "init") {
-        if (Array.isArray(msg.comments)) {
+      if (msg.type === "init" || msg.type === "peers") {
+        if (msg.type === "init" && Array.isArray(msg.comments)) {
           setComments(msg.comments as CollabComment[]);
         }
-        if (Array.isArray(msg.peers)) {
-          const next: Record<string, CollabPeer> = {};
-          for (const p of msg.peers as CollabPeer[]) {
-            if (p.id && p.id !== myId) next[p.id] = { ...p, lastSeen: Date.now() };
-          }
-          setPeers(next);
-        }
-      } else if (msg.type === "peers" && Array.isArray(msg.peers)) {
+        if (!Array.isArray(msg.peers)) return;
         const next: Record<string, CollabPeer> = {};
-        const activeIds = new Set<string>();
+        const activeIds = msg.type === "peers" ? new Set<string>() : null;
         for (const p of msg.peers as CollabPeer[]) {
-          if (p.id && p.id !== myId) {
+          if (p?.id && p.id !== myId) {
             next[p.id] = { ...p, lastSeen: Date.now() };
-            activeIds.add(p.id);
+            activeIds?.add(p.id);
           }
         }
         setPeers(next);
+        if (!activeIds) return;
         setTypingByAnchor((prev) => {
           let changed = false;
           const cleaned: typeof prev = {};
