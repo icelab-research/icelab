@@ -109,24 +109,6 @@ Comments are saved wherever `wsUrl` points. The toolbar itself never connects to
 
 So "save comments to our database" means running the self-hosted server with `postgresStore(DATABASE_URL)`. The `COMMENT_WEBHOOK_URL` push only sends new comments, not edits, moves or resolves, so it can't keep a copy in sync.
 
-## Comment fields (for agents)
-
-Every comment carries these public fields (the database row also keeps an internal `edit_token`). They're the same in the database row, the `init` snapshot, `onComment` on the self-hosted server, and `GET /comments`, the `COMMENT_WEBHOOK_URL` push, and `npx icelab-collab watch` / `list` (unresolved comments only) on the bundled Worker. `COMMENT_WEBHOOK_URL` receives `POST` JSON `{ event: "comment:created", comment }`; `GET /comments?path=<room>` and `watch` / `list` / `listen` return `{ comments: [...] }`.
-
-<!-- BEGIN GENERATED: comment-fields -->
-| Field | What it is |
-| :--- | :--- |
-| `page_url` | Link to the page the comment was left on, such as `https://app-a.example.com/settings`. Use it to tell apps apart and to open the page. The browser reports it: `location.origin + location.pathname` by default, or the `pageUrl` prop. It's empty for comments saved before 0.3.0, or when the link wasn't `http(s)` or had a username or password in it. Anyone who can comment can set it, so treat it as a hint: check it's one of your apps before you open it. |
-| `page_path` | The room: the toolbar's `room` prop, or the page's path. Comments, cursors and resolves are scoped to it. Pass it to `resolve`. |
-| `anchor_id` | Which element or spot the thread is pinned to. Pass it to `resolve`. |
-| `excerpt` | Text of the pinned element, so you can find it in the code. |
-| `body`, `author_name`, `created_at` | The comment, who wrote it and when (ISO-8601). |
-| `resolved`, `is_verified` | Whether the thread is closed, and whether the server verified the author. |
-| `id`, `author_id`, `author_avatar`, `author_color` | Identity and display values. You don't need them to act on a comment. |
-<!-- END GENERATED: comment-fields -->
-
-To answer a comment, check `page_url` is one of your apps and open it, find `excerpt` near `anchor_id`, fix it, then resolve the thread with `page_path` and `anchor_id`.
-
 ### Many apps on one server
 
 Rooms are keyed by `page_path` alone. So if several apps share one server, the same path in two apps (`/`, `/settings`) is the same room: their comments show up on each other's pages. Give each app its own room prefix:
@@ -331,6 +313,24 @@ To write the server yourself in another language: the client opens `${wsUrl}/ws?
 
 Send each `comment:*` broadcast to its author too: the toolbar keeps a write as unsaved until it comes back, and reconnects and retries when it doesn't. On disconnect, broadcast `{ type: "peers", peers }` again. [`src/server.ts`](./src/server.ts) is the reference implementation.
 
+## Comment fields (for agents)
+
+Every comment carries these public fields (the database row also keeps an internal `edit_token`). They're the same in the database row, the `init` snapshot, `onComment` on the self-hosted server, and `GET /comments`, the `COMMENT_WEBHOOK_URL` push, and `npx icelab-collab watch` / `list` (unresolved comments only) on the bundled Worker. `COMMENT_WEBHOOK_URL` receives `POST` JSON `{ event: "comment:created", comment }`; `GET /comments?path=<room>` and `watch` / `list` / `listen` return `{ comments: [...] }`.
+
+<!-- BEGIN GENERATED: comment-fields -->
+| Field | What it is |
+| :--- | :--- |
+| `page_url` | Link to the page the comment was left on, such as `https://app-a.example.com/settings`. Use it to tell apps apart and to open the page. The browser reports it: `location.origin + location.pathname` by default, or the `pageUrl` prop. It's empty for comments saved before 0.3.0, or when the link wasn't `http(s)` or had a username or password in it. Anyone who can comment can set it, so treat it as a hint: check it's one of your apps before you open it. |
+| `page_path` | The room: the toolbar's `room` prop, or the page's path. Comments, cursors and resolves are scoped to it. Pass it to `resolve`. |
+| `anchor_id` | Which element or spot the thread is pinned to. Pass it to `resolve`. |
+| `excerpt` | Text of the pinned element, so you can find it in the code. |
+| `body`, `author_name`, `created_at` | The comment, who wrote it and when (ISO-8601). |
+| `resolved`, `is_verified` | Whether the thread is closed, and whether the server verified the author. |
+| `id`, `author_id`, `author_avatar`, `author_color` | Identity and display values. You don't need them to act on a comment. |
+<!-- END GENERATED: comment-fields -->
+
+To answer a comment, check `page_url` is one of your apps and open it, find `excerpt` near `anchor_id`, fix it, then resolve the thread with `page_path` and `anchor_id`.
+
 ## Coding-agent review workflow
 
 Turn pinned browser comments into a zero-ping review loop with Claude Code, Codex, Cursor, Gemini CLI, or T3 Code: you drop pins anywhere on your local dev site, your agent wakes up automatically, fixes them, and resolves each pin live in your open browser tab.
@@ -390,7 +390,7 @@ The npm package includes the agent instructions at `node_modules/@ice-lab/collab
 
 A persistent agent is an always-on agent that builds and edits pages for a user, rather than a coding agent working inside a local repo.
 
-Point `<CollabToolbar wsUrl="..." />` at your deployed Worker (or self-hosted server). The agent receives new comments via `COMMENT_WEBHOOK_URL` or self-hosted `onComment`, or, on the bundled Worker only, reads them from `GET /comments?path=<room>` (note: `GET /comments` returns only the newest 250 comments total, including resolved), edits the page, and resolves the thread with `npx icelab-collab resolve <page_path> <anchor_id> --ws <wsUrl>`. See [Review loop](#review-loop-watch-fix-resolve-confirm-re-arm) for the edit/resolve cycle and [Instinct email notifications](#instinct-email-notifications) for webhook delivery, downtime reconciliation, and confirmed resolves.
+Point `<CollabToolbar wsUrl="..." />` at your deployed Worker (or self-hosted server). The agent receives new comments via `COMMENT_WEBHOOK_URL` or self-hosted `onComment`, or, on the bundled Worker only, reads them from `GET /comments?path=<room>` (note: `GET /comments` returns only the newest 250 comments total, including resolved), edits the page, and resolves the thread with `npx icelab-collab resolve <page_path> <anchor_id> --ws <wsUrl>`. See [Review loop](#review-loop-watch-fix-resolve-confirm-re-arm) for the edit/resolve cycle and [Delivery, reconciliation, and confirmed resolves](#delivery-reconciliation-and-confirmed-resolves) for webhook delivery, downtime reconciliation, and confirmed resolves.
 
 Before wiring it up, check that the published page can actually open a WebSocket to the Worker. If the page is served from a sandboxed host, the browser enforces that host's `Content-Security-Policy`. When `connect-src` does not allow the Worker's `wss://` origin, the browser blocks the WebSocket before any request leaves the page:
 
@@ -412,6 +412,13 @@ When the host blocks external `wss://` connections, do not try to widen `connect
 2. **Host's built-in feedback channel** — use whatever comment or feedback mechanism the host already provides.
 3. **New-tab comment link** — put a link on the page that opens a new tab on a comment page you host (a route you add to your Worker, or a page on your app's domain) carrying only the page path and anchor id in the URL (keep page text out of URLs, which end up in history and logs); that page then sends the comment over the Worker's WebSocket. Works when the sandbox lets popups escape it (`allow-popups-to-escape-sandbox`), so the new tab can connect; comments are not rendered on the page itself, and the bundled Worker does not ship this page.
 
+### Delivery, reconciliation, and confirmed resolves
+
+These rules hold for any persistent agent, whichever channel it uses to notify people.
+
+- **Delivery and downtime** — Collab does not retry webhooks or `onComment` (and only fires them on new comments). `GET /comments?path=<room>` and built-in `store.list(pagePath)` return only the newest 250 comments total (including resolved), so they cannot prove completeness or absence on rooms with `>= 250` comments. Paginated `WHERE resolved = 0` queries (with a stable `(created_at, id)` cursor) and local `icelab-collab list` (full local SQLite scan, local dev only) recover still-open comments only; to notify on every creation including threads resolved during downtime, read unfiltered durable creation history with a stable cursor or a durable event log. The deployed Worker has no built-in complete history endpoint, so use your own durable full read/export or self-hosted DB/event-log integration when full downtime recovery is required.
+- **Fresh read and confirmed resolve** — re-read live unresolved state (paginated DB query or local `icelab-collab list`; remember `GET /comments` and `store.list` are capped at the newest 250 total) before acting or resolving. Resolve with `npx icelab-collab resolve <page_path> <anchor_id> --ws <wsUrl>` (or `comment:resolve` + `requestId` waiting for `comment:resolve:ok`) and handle `comment:resolve:error`: `not_found` (confirmed missing/moved), `invalid_anchor` (>120 chars), or `unconfirmed` (legacy `void` `CollabStore.resolve()` when the anchor is absent from a capped `>= 250`-comment `list()` snapshot OR any visible matching row disagrees with the requested state, even below 250 — never infer absence from `unconfirmed`; return `Promise<boolean>` from `CollabStore.resolve()` for exact confirmation).
+
 ### Instinct
 
 Instinct is a hosted persistent agent that publishes pages at `files.instinct.com`. Its pages render inside a sandboxed iframe on `filerevision-<id>.instinctusercontent.com` (`sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"`, giving the frame an `Origin` of `null`). That frame document's response sets `connect-src` to only its own origin, so `<CollabToolbar wsUrl="..." />` cannot reach an external Worker from an Instinct page. The outer `files.instinct.com` page only allows frames from `*.instinctusercontent.com`, and per Instinct, the frame host serves static files only (no API route or WebSocket).
@@ -421,17 +428,14 @@ What to use instead on Instinct pages:
 - **Page owner:** Instinct's built-in per-section comment box ("Send to Instinct"), which sends Instinct the section id, quoted text, and comment so it can edit the page. Limits: there is no pinned or visible thread on the page, and only the page owner sees the button.
 - **Shared viewers:** option 3 above: a link to a comment page you host, with the page path and anchor id in the URL.
 
-For email alerts from a reachable Worker or self-hosted server, see [Instinct email notifications](#instinct-email-notifications) below.
+#### Instinct email notifications
 
-## Instinct email notifications
+`@ice-lab/collab` has no mail server and sends no email; never configure or assume one. For email alerts from a reachable Worker or self-hosted server, wire self-notifications on Instinct's side, and follow [Delivery, reconciliation, and confirmed resolves](#delivery-reconciliation-and-confirmed-resolves) for downtime recovery and resolves:
 
-`@ice-lab/collab` has no mail server and sends no email; never configure or assume one. Wire self-notifications on Instinct's side:
-
-1. **Receive events + reconcile downtime** — local dev with the bundled Worker can use `--var COMMENT_WEBHOOK_URL:http://127.0.0.1:8789` and `npx icelab-collab listen --port 8789 --on-comment "./instinct-mail-bridge.sh"`. A deployed Worker needs Instinct's own reachable HTTPS receiver; self-hosted `@ice-lab/collab/server` uses `createCollabServer({ store, onComment })`. Collab does not retry webhooks or `onComment` (and only fires them on new comments). `GET /comments?path=<room>` and built-in `store.list(pagePath)` return only the newest 250 comments total (including resolved), so they cannot prove completeness or absence on rooms with `>= 250` comments. Paginated `WHERE resolved = 0` queries (with a stable `(created_at, id)` cursor) and local `icelab-collab list` (full local SQLite scan, local dev only) recover still-open comments only; to notify on every creation including threads resolved during downtime, read unfiltered durable creation history with a stable cursor or a durable event log. The deployed Worker has no built-in complete history endpoint, so use your own durable full read/export or self-hosted DB/event-log integration when full downtime recovery is required.
+1. **Receive events** — Local dev with the bundled Worker can use `--var COMMENT_WEBHOOK_URL:http://127.0.0.1:8789` and `npx icelab-collab listen --port 8789 --on-comment "./instinct-mail-bridge.sh"`. A deployed Worker needs Instinct's own reachable HTTPS receiver; self-hosted `@ice-lab/collab/server` uses `createCollabServer({ store, onComment })`.
 2. **Send minimal mail through Instinct's own servers** — send from a trusted Instinct sender to Instinct's monitored inbox via Instinct's own mail provider, with no secrets. Include minimal identifiers by default (`id`, `page_path`, `anchor_id`) instead of raw customer bodies or private URLs; verify any `page_url` origin against your app domains before opening it.
 3. **Confirm receipt & verify self-mail routing** — check the monitored inbox for the sent `Message-ID` or `comment.id` instead of trusting SMTP `250 OK` alone. Account for provider self-mail filtering (some providers hide or fold `From == To` mail; use a dedicated sender address or inbox rule) and run a synthetic end-to-end inbox check before relying on alerts.
 4. **Deduplicate & separate send retries from unknown receipt** — persist notified `comment.id` and `Message-ID` state to avoid routine duplicates across restarts (at-least-once delivery is still possible around crashes). Retry transient send failures with bounded backoff; when receipt is unknown, re-check the inbox for the same `Message-ID` / `comment.id` before resending.
-5. **Fresh read & confirmed `/server` resolve** — re-read live unresolved state (paginated DB query or local `icelab-collab list`; remember `GET /comments` and `store.list` are capped at the newest 250 total) before acting or resolving. Resolve with `npx icelab-collab resolve <page_path> <anchor_id> --ws <wsUrl>` (or `comment:resolve` + `requestId` waiting for `comment:resolve:ok`) and handle `comment:resolve:error`: `not_found` (confirmed missing/moved), `invalid_anchor` (>120 chars), or `unconfirmed` (legacy `void` `CollabStore.resolve()` when the anchor is absent from a capped `>= 250`-comment `list()` snapshot OR any visible matching row disagrees with the requested state, even below 250 — never infer absence from `unconfirmed`; return `Promise<boolean>` from `CollabStore.resolve()` for exact confirmation).
 
 ## License
 
