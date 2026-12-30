@@ -563,9 +563,8 @@ impl IceLabMedia {
                 let mut seen_this_poll: HashSet<String> = HashSet::new();
                 let mut pending_events: Vec<MonitorEvent> = Vec::new();
                 let mut page_count = 0;
-                let mut poll_error = None;
 
-                'pages: loop {
+                let poll_result = 'pages: loop {
                     if page_count >= 1_000 {
                         return Err(IceLabMediaError::AlertPaginationOverflow);
                     }
@@ -575,10 +574,7 @@ impl IceLabMedia {
                         .await
                     {
                         Ok(response) => response,
-                        Err(error) => {
-                            poll_error = Some(error);
-                            break;
-                        }
+                        Err(error) => break Err(error),
                     };
                     let fetched_count = resp.items.len() as u64;
 
@@ -588,7 +584,7 @@ impl IceLabMedia {
 
                     for event in resp.items {
                         if checkpoint.as_deref() == Some(event.id.as_str()) {
-                            break 'pages;
+                            break 'pages Ok(());
                         }
                         if flag_clone.load(Ordering::Relaxed) {
                             return Ok(());
@@ -600,11 +596,11 @@ impl IceLabMedia {
 
                     offset += fetched_count;
                     if fetched_count < limit || offset >= resp.total {
-                        break;
+                        break Ok(());
                     }
-                }
+                };
 
-                if let Some(error) = poll_error {
+                if let Err(error) = poll_result {
                     consecutive_failures += 1;
                     if consecutive_failures >= 3 || !is_retryable_alert_error(&error) {
                         return Err(error);
