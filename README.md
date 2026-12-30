@@ -62,6 +62,12 @@ icelab search "object slips from gripper" --index robotics --export ./slips/ --c
 icelab config set index robotics
 ```
 
+Print a timestamped shot list from any search with [`search-library.py`](apps/search-library/search-library.py). Piped from the CLI it needs only Python; with an API key it searches through the [Python client](python) ([how to run it](apps/search-library)). From a clone of this repository:
+
+```sh
+icelab search "robot arm wiping a table" --scope demo --index robotics --json | python3 apps/search-library/search-library.py
+```
+
 ## Installable SDKs
 
 Use the Ice Lab SDK for your language to ingest media and search it. Follow
@@ -88,6 +94,7 @@ Start with the full examples index in [`apps/EXAMPLES.md`](apps/EXAMPLES.md).
 | ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
 | TypeScript / JavaScript | [`apps/fifteenlabs`](apps/fifteenlabs)                         | browser ingest/search demo                                   |
 | Python                  | [`apps/cohere`](apps/cohere)                                   | sync and async SDK CLI usage                                 |
+| Python                  | [`apps/search-library`](apps/search-library)                   | timestamped shot list, from the SDK or from CLI output       |
 | Go                      | [`apps/livecart`](apps/livecart)                               | ingest, poll, search, asset listing, and soft delete         |
 | C++                     | [`apps/chips`](apps/chips)                                     | example: calling the API from C++ with CPR and nlohmann/json |
 | Java                    | [Ice Lab Java example](apps/icelab/java-example)     | Spring Boot REST proxy using the Java SDK                    |
