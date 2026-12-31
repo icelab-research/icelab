@@ -54,7 +54,13 @@ func main() {
 	if rawURLs == "" {
 		rawURLs = cfg.SampleMediaURL
 	}
-	if rawURLs == "" {
+	var urls []string
+	for _, u := range strings.Split(rawURLs, ",") {
+		if u = strings.TrimSpace(u); u != "" {
+			urls = append(urls, u)
+		}
+	}
+	if len(urls) == 0 {
 		fmt.Fprintln(os.Stderr, "error: provide -urls or set SAMPLE_MEDIA_URL")
 		os.Exit(2)
 	}
@@ -63,11 +69,6 @@ func main() {
 	if query == "" {
 		fmt.Fprintln(os.Stderr, "error: -query is required")
 		os.Exit(2)
-	}
-
-	urls := strings.Split(rawURLs, ",")
-	for i, u := range urls {
-		urls[i] = strings.TrimSpace(u)
 	}
 
 	var types []string
