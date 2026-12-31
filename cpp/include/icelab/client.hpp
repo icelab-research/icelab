@@ -115,7 +115,7 @@ struct AlertHandle {
 
     void stop() { (void)stop_checked(); }
 
-    ~AlertHandle() { if (stopped_ && !cleanup_done_) stop(); }
+    ~AlertHandle() { if (stopped_ && auth_ && !cleanup_done_) stop(); }
 
     AlertHandle(const AlertHandle&) = delete;
     AlertHandle& operator=(const AlertHandle&) = delete;
