@@ -483,24 +483,16 @@ public:
         handle.base_url_  = base_url_;
         handle.auth_      = request_headers();
 
-        // capture what the thread needs by value — stopped is a shared_ptr
-        // so the thread and the (moved) handle share the same flag
-        auto poll_base_url   = base_url_;
-        auto poll_auth       = request_headers();
-        auto poll_monitor_id = handle.monitor_id;
-        auto stopped         = handle.stopped_;
-        auto poll_error       = handle.poll_error_;
-        auto error_mutex      = handle.error_mutex_;
-
+        // the poller outlives the client and shares stop and error state with the handle.
         handle.thread_ = std::thread(
-            [poll_base_url = std::move(poll_base_url),
-             poll_auth     = std::move(poll_auth),
-             poll_monitor_id = std::move(poll_monitor_id),
-             callback      = std::move(callback),
+            [poll_base_url   = handle.base_url_,
+             poll_auth       = handle.auth_,
+             poll_monitor_id = handle.monitor_id,
+             callback        = std::move(callback),
              interval,
-             stopped       = std::move(stopped),
-             poll_error    = std::move(poll_error),
-             error_mutex   = std::move(error_mutex)]()
+             stopped         = handle.stopped_,
+             poll_error      = handle.poll_error_,
+             error_mutex     = handle.error_mutex_]()
         {
             std::string checkpoint;
             int consecutive_failures = 0;
