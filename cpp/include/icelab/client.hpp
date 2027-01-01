@@ -501,8 +501,7 @@ public:
                 std::vector<MonitorEvent> pending;
                 std::set<std::string> seen_this_poll;
                 std::string next_checkpoint;
-                bool poll_failed = false;
-                IceLabMediaError failure;
+                std::optional<IceLabMediaError> failure;
                 int offset = 0;
 
                 for (int page = 0; page < 1000 && !stopped->load(); ++page) {
@@ -519,7 +518,6 @@ public:
                     );
                     auto parsed = detail::handle_response<MonitorEventListResponse>(r);
                     if (!parsed.ok) {
-                        poll_failed = true;
                         failure = parsed.error;
                         break;
                     }
@@ -543,7 +541,6 @@ public:
                         break;
                     }
                     if (page == 999) {
-                        poll_failed = true;
                         failure = IceLabMediaError{
                             "pagination_overflow",
                             "alert event pagination exceeded 1000 pages",
@@ -552,7 +549,7 @@ public:
                     }
                 }
 
-                if (!poll_failed) {
+                if (!failure) {
                     try {
                         for (auto event = pending.rbegin(); event != pending.rend(); ++event) {
                             if (stopped->load()) break;
@@ -561,14 +558,12 @@ public:
                         checkpoint = next_checkpoint.empty() ? checkpoint : next_checkpoint;
                         consecutive_failures = 0;
                     } catch (const std::exception& error) {
-                        poll_failed = true;
                         failure = IceLabMediaError{
                             "callback_error",
                             error.what(),
                             0
                         };
                     } catch (...) {
-                        poll_failed = true;
                         failure = IceLabMediaError{
                             "callback_error",
                             "alert callback failed",
@@ -577,12 +572,12 @@ public:
                     }
                 }
 
-                if (poll_failed) {
+                if (failure) {
                     consecutive_failures++;
-                    const bool retryable = failure.status_code == 0 ||
-                        failure.status_code == 429 || failure.status_code >= 500;
+                    const bool retryable = failure->status_code == 0 ||
+                        failure->status_code == 429 || failure->status_code >= 500;
                     if (!retryable || consecutive_failures >= 3 ||
-                        failure.code == "callback_error" || failure.code == "pagination_overflow") {
+                        failure->code == "callback_error" || failure->code == "pagination_overflow") {
                         std::lock_guard<std::mutex> lock(*error_mutex);
                         *poll_error = failure;
                         return;
